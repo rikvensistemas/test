@@ -2,17 +2,14 @@ import { initializeApp } from "firebase/app";
 import { getAuth } from "firebase/auth";
 import { initializeFirestore } from "firebase/firestore";
 
-// Configuração do projeto Diamond Sect
-// IMPORTANTE: substitua "INSERIR_API_KEY_REAL_AQUI" pela apiKey real do seu
-// projeto Firebase (Console Firebase > Configurações do projeto > Seus apps).
-// Nenhum outro dado precisa ser alterado.
+// Configuração do projeto Rikven Sistemas (Firebase: rikven-b2083)
 const firebaseConfig = {
-  apiKey: "AIzaSyBk6jVkDMJ8-Nq1HZS5q-JeaF6w_NQzJ1I",
-  authDomain: "diamond-sect-sistem.firebaseapp.com",
-  projectId: "diamond-sect-sistem",
-  storageBucket: "diamond-sect-sistem.firebasestorage.app",
-  messagingSenderId: "458480084114",
-  appId: "1:458480084114:web:a167e2dc8953ae235cb24b",
+  apiKey: "AIzaSyArWKQbvydxGuT08RbM2Vt6WZydil95rI",
+  authDomain: "rikven-b2083.firebaseapp.com",
+  projectId: "rikven-b2083",
+  storageBucket: "rikven-b2083.firebasestorage.app",
+  messagingSenderId: "702029853701",
+  appId: "1:702029853701:web:70df4891378a9e9f99d86c",
 };
 
 export const app = initializeApp(firebaseConfig);

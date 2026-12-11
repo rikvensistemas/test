@@ -6,8 +6,8 @@
 //  2) UPLOAD_PRESET: nome do "Upload preset" criado como *Unsigned*
 //     (Settings > Upload > Upload presets).
 // NUNCA coloque API Secret aqui: este arquivo vai para o navegador.
-export const CLOUDINARY_CLOUD_NAME = "ns8muyzr";
-export const CLOUDINARY_UPLOAD_PRESET = "diamond_sect";
+export const CLOUDINARY_CLOUD_NAME = "t4jh2iqe";
+export const CLOUDINARY_UPLOAD_PRESET = "rikven";
 
 export const CLOUDINARY_MAX_MB = 8;
 
