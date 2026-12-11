@@ -3,6 +3,7 @@ import { useAuth } from "../../hooks/useAuth";
 import { AuthService } from "../../services/AuthService";
 import { CentralService, PanelRow } from "../../services/CentralService";
 import { NICHES, NicheId, getNiche } from "../../utils/niches";
+import { LEGACY_TENANT_ID } from "../../firebase/tenant";
 
 type Filter = "todos" | "ativos" | "desativados" | "teste" | "vencidos";
 
@@ -182,6 +183,16 @@ function Panels() {
       </div>
 
       {error && <div className="rounded-lg bg-red-500/10 px-4 py-3 text-sm text-red-500">{error}</div>}
+
+      <div className="card flex flex-wrap items-center justify-between gap-3 p-4">
+        <div>
+          <div className="font-semibold">Painel original RIKVEN</div>
+          <div className="text-xs text-mist-500">O painel que já existia antes da central. Fica à parte da lista abaixo.</div>
+        </div>
+        <button className="btn-primary !px-3 !py-1.5 text-xs" onClick={() => CentralService.enterPanel(LEGACY_TENANT_ID)}>
+          Entrar
+        </button>
+      </div>
 
       <div className="card overflow-x-auto p-0">
         <table className="table-shell">
