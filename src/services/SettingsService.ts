@@ -1,12 +1,13 @@
 import { doc, getDoc, onSnapshot, setDoc, serverTimestamp } from "firebase/firestore";
 import { db } from "../firebase/firebaseConfig";
+import { tdoc } from "../firebase/tenant";
 import { CompanySettings, DocumentSettings, OrderType } from "../types";
 
-const companyRef = doc(db, "companySettings", "main");
+const companyRef = () => tdoc("companySettings", "main");
 // Dois modelos de contrato independentes, cada um seu próprio documento —
 // "locacao" e "venda" dentro da mesma coleção contractSettings.
-const contractRef = (type: OrderType) => doc(db, "contractSettings", type);
-const withdrawalRef = doc(db, "withdrawalSettings", "main");
+const contractRef = (type: OrderType) => tdoc("contractSettings", type);
+const withdrawalRef = () => tdoc("withdrawalSettings", "main");
 
 export const DEFAULT_CONTRACT_SETTINGS_LOCACAO: DocumentSettings = {
   title: "CONTRATO DE LOCAÇÃO",
@@ -18,7 +19,7 @@ export const DEFAULT_CONTRACT_SETTINGS_LOCACAO: DocumentSettings = {
     "A retirada e a devolução deverão respeitar as datas e horários definidos neste contrato.",
     "O(s) produto(s) locado(s) permanece(m) de propriedade da empresa em todo o período, devendo ser devolvido(s) ao final da locação.",
   ],
-  footer: "Este documento foi gerado automaticamente pelo sistema RIKVEN.",
+  footer: "Este documento foi gerado automaticamente pelo sistema.",
   clientSignatureLabel: "Nome completo + CPF",
   companySignatureLabel: "Razão social",
 };
@@ -32,7 +33,7 @@ export const DEFAULT_CONTRACT_SETTINGS_VENDA: DocumentSettings = {
     "O(a) cliente declara ter examinado o(s) produto(s) e aceita seu estado no ato da entrega.",
     "Trocas e devoluções seguem a política comercial vigente da empresa, informada no ato da venda.",
   ],
-  footer: "Este documento foi gerado automaticamente pelo sistema RIKVEN.",
+  footer: "Este documento foi gerado automaticamente pelo sistema.",
   clientSignatureLabel: "Nome completo + CPF",
   companySignatureLabel: "Razão social",
 };
@@ -48,7 +49,7 @@ export const DEFAULT_WITHDRAWAL_SETTINGS: DocumentSettings = {
     "O(a) cliente confere e aceita o(s) produto(s) no estado em que se encontram no ato da retirada.",
     "A devolução deve ocorrer na data e horário combinados, sob pena de cobrança de diária adicional.",
   ],
-  footer: "Este documento foi gerado automaticamente pelo sistema RIKVEN.",
+  footer: "Este documento foi gerado automaticamente pelo sistema.",
   clientSignatureLabel: "Nome completo + CPF",
   companySignatureLabel: "Razão social",
 };
@@ -64,14 +65,14 @@ export const DEFAULT_COMPANY_SETTINGS: CompanySettings = {
 
 export const SettingsService = {
   async getCompany(): Promise<CompanySettings> {
-    const snap = await getDoc(companyRef);
+    const snap = await getDoc(companyRef());
     return snap.exists() ? ({ ...DEFAULT_COMPANY_SETTINGS, ...snap.data() } as CompanySettings) : DEFAULT_COMPANY_SETTINGS;
   },
   async saveCompany(data: CompanySettings) {
-    await setDoc(companyRef, { ...data, updatedAt: serverTimestamp() }, { merge: true });
+    await setDoc(companyRef(), { ...data, updatedAt: serverTimestamp() }, { merge: true });
   },
   subscribeCompany(cb: (v: CompanySettings) => void) {
-    return onSnapshot(companyRef, (snap) => {
+    return onSnapshot(companyRef(), (snap) => {
       cb(snap.exists() ? ({ ...DEFAULT_COMPANY_SETTINGS, ...snap.data() } as CompanySettings) : DEFAULT_COMPANY_SETTINGS);
     });
   },
@@ -94,16 +95,16 @@ export const SettingsService = {
   },
 
   async getWithdrawal(): Promise<DocumentSettings> {
-    const snap = await getDoc(withdrawalRef);
+    const snap = await getDoc(withdrawalRef());
     return snap.exists()
       ? ({ ...DEFAULT_WITHDRAWAL_SETTINGS, ...snap.data() } as DocumentSettings)
       : DEFAULT_WITHDRAWAL_SETTINGS;
   },
   async saveWithdrawal(data: DocumentSettings) {
-    await setDoc(withdrawalRef, { ...data, updatedAt: serverTimestamp() }, { merge: true });
+    await setDoc(withdrawalRef(), { ...data, updatedAt: serverTimestamp() }, { merge: true });
   },
   subscribeWithdrawal(cb: (v: DocumentSettings) => void) {
-    return onSnapshot(withdrawalRef, (snap) => {
+    return onSnapshot(withdrawalRef(), (snap) => {
       cb(
         snap.exists()
           ? ({ ...DEFAULT_WITHDRAWAL_SETTINGS, ...snap.data() } as DocumentSettings)

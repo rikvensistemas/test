@@ -2,33 +2,53 @@ import React, { createContext, useContext, useEffect, useState } from "react";
 import { User as FirebaseUser } from "firebase/auth";
 import { AuthService } from "../services/AuthService";
 import { AppUser } from "../types";
+import { TenantMeta, setCurrentTenant } from "../firebase/tenant";
+import { applyAccent } from "../utils/accent";
 
 interface AuthContextValue {
   firebaseUser: FirebaseUser | null;
   profile: AppUser | null;
+  /** Painel (empresa) em que a pessoa está logada. */
+  tenant: TenantMeta | null;
   loading: boolean;
   refreshProfile: () => Promise<void>;
+  /** Recarrega nome, cor e período de teste do painel (depois de editar). */
+  refreshTenant: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue>({
   firebaseUser: null,
   profile: null,
+  tenant: null,
   loading: true,
   refreshProfile: async () => {},
+  refreshTenant: async () => {},
 });
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
   const [profile, setProfile] = useState<AppUser | null>(null);
+  const [tenant, setTenant] = useState<TenantMeta | null>(null);
   const [loading, setLoading] = useState(true);
 
+  function applyTenant(meta: TenantMeta | null) {
+    // Ordem importa: o painel ativo precisa estar definido ANTES de qualquer
+    // tela tentar ler dados — assim nada nunca cai no painel errado.
+    setCurrentTenant(meta);
+    applyAccent(meta?.accent);
+    setTenant(meta);
+  }
+
   async function loadProfile(uid: string) {
+    const meta = await AuthService.resolveTenant(uid);
+    applyTenant(meta);
     const p = await AuthService.getProfile(uid);
     // Se a conta foi desativada (mesmo com a sessão ainda válida no navegador,
     // ex.: aba deixada aberta), força a saída em vez de deixar continuar.
     if (p && p.active === false) {
       await AuthService.logout(p);
       setProfile(null);
+      applyTenant(null);
       return;
     }
     setProfile(p);
@@ -42,12 +62,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           await loadProfile(user.uid);
         } else {
           setProfile(null);
+          applyTenant(null);
         }
       } catch (err) {
         // Falha ao ler o perfil (rede, regras): não deixa a tela travada em
         // "carregando" — cai para o estado sem perfil.
         console.warn("Não foi possível carregar o perfil:", err);
         setProfile(null);
+        applyTenant(null);
       } finally {
         setLoading(false);
       }
@@ -59,8 +81,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (firebaseUser) await loadProfile(firebaseUser.uid);
   };
 
+  const refreshTenant = async () => {
+    if (!tenant) return;
+    applyTenant(await AuthService.loadTenantMeta(tenant.id));
+  };
+
   return (
-    <AuthContext.Provider value={{ firebaseUser, profile, loading, refreshProfile }}>
+    <AuthContext.Provider value={{ firebaseUser, profile, tenant, loading, refreshProfile, refreshTenant }}>
       {children}
     </AuthContext.Provider>
   );

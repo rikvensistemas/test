@@ -1,4 +1,5 @@
 import jsPDF from "jspdf";
+import { getPanelName } from "../firebase/tenant";
 import { measureRows, itemsWithMeasures } from "../utils/measures";
 import { CompanySettings, DocumentSettings, Order, OrderItem, PAYMENT_METHOD_LABELS, CLIENT_CATEGORY_LABELS, ORDER_STATUS_LABELS } from "../types";
 import { hasPaymentLaunched } from "../utils/orderTotals";
@@ -418,7 +419,7 @@ const PICKING_PRINT_STYLE = `
 export function buildPickingCardsHtml(cards: PickingCardData[]): string {
   const today = new Date().toLocaleDateString("pt-BR");
   const head = (n: number) =>
-    `<div class="pl-head"><b>Lista de separação — RIKVEN Sistemas</b><span>${n} pedido(s) · impresso em ${today}</span></div>`;
+    `<div class="pl-head"><b>Lista de separação — ${getPanelName()}</b><span>${n} pedido(s) · impresso em ${today}</span></div>`;
   if (cards.length === 0) return `<style>${PICKING_PRINT_STYLE}</style><p>Nenhum pedido selecionado.</p>`;
 
   if (cards.length === 1) {
@@ -705,7 +706,7 @@ export function downloadWithdrawalPdf(order: Order, company: CompanySettings, se
 
 export function buildContractMailto(order: Order, clientEmail: string | undefined) {
   assertDocumentsReleased(order, "o contrato");
-  const subject = encodeURIComponent(`Contrato — Pedido ${order.orderNumber} — RIKVEN Sistemas`);
+  const subject = encodeURIComponent(`Contrato — Pedido ${order.orderNumber} — ${getPanelName()}`);
   const body = encodeURIComponent(
     `Olá ${esc(order.clientName)},\n\n` +
       `Segue o resumo do seu contrato referente ao pedido ${esc(order.orderNumber)}:\n\n` +
@@ -715,7 +716,7 @@ export function buildContractMailto(order: Order, clientEmail: string | undefine
       `Valor total: ${money(netTotal(order))}\n` +
       `Valor em aberto: ${money(order.openValue)}\n\n` +
       `Obs.: anexe o arquivo PDF do contrato (baixado pelo sistema) antes de enviar este e-mail.\n\n` +
-      `Atenciosamente,\nRIKVEN Sistemas`
+      `Atenciosamente,\n${getPanelName()}`
   );
   return `mailto:${clientEmail || ""}?subject=${subject}&body=${body}`;
 }

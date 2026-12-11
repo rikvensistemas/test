@@ -12,18 +12,19 @@ import {
   where,
 } from "firebase/firestore";
 import { db } from "../firebase/firebaseConfig";
+import { tcol, tdoc } from "../firebase/tenant";
 import { CashEntry, CashRegister } from "../types";
 import { LogService } from "./LogService";
 import { todayYMD } from "../utils/dates";
 
-const cashFlowCol = collection(db, "cashFlow");
+const cashFlowCol = () => tcol("cashFlow");
 
 function todayId() {
   return todayYMD();
 }
 
 function registerRef(id: string) {
-  return doc(db, "cashFlow", id);
+  return tdoc("cashFlow", id);
 }
 
 export const CashFlowService = {
@@ -32,7 +33,7 @@ export const CashFlowService = {
   /** Escuta TODOS os caixas de um dia (pode ter mais de um: aberto de manhã,
    * fechado, aberto de novo à tarde, etc.), do mais recente pro mais antigo. */
   subscribeForDate(dateId: string, cb: (regs: CashRegister[]) => void) {
-    const q = query(cashFlowCol, where("date", "==", dateId));
+    const q = query(cashFlowCol(), where("date", "==", dateId));
     return onSnapshot(q, (snap) => {
       const regs = snap.docs.map((d) => ({ id: d.id, ...(d.data() as any) })) as CashRegister[];
       regs.sort((a, b) => ((a.createdAt?.toMillis?.() || 0) < (b.createdAt?.toMillis?.() || 0) ? 1 : -1));
@@ -42,17 +43,17 @@ export const CashFlowService = {
 
   /** Escuta todos os caixas já registrados (para Dashboard/Relatórios). */
   subscribeAll(cb: (regs: CashRegister[]) => void) {
-    return onSnapshot(cashFlowCol, (snap) => {
+    return onSnapshot(cashFlowCol(), (snap) => {
       cb(snap.docs.map((d) => ({ id: d.id, ...(d.data() as any) })) as CashRegister[]);
     });
   },
 
   async open(dateId: string, openingBalance: number, user: { id: string; name: string }) {
-    const openSnap = await getDocs(query(cashFlowCol, where("date", "==", dateId), where("status", "==", "aberto")));
+    const openSnap = await getDocs(query(cashFlowCol(), where("date", "==", dateId), where("status", "==", "aberto")));
     if (!openSnap.empty) {
       throw new Error("Já existe um caixa aberto neste dia. Feche-o antes de abrir um novo.");
     }
-    const ref = await addDoc(cashFlowCol, {
+    const ref = await addDoc(cashFlowCol(), {
       date: dateId,
       status: "aberto",
       openingBalance,

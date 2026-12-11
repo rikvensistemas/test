@@ -13,12 +13,42 @@ import {
   query,
   where,
   limit,
+  Timestamp,
 } from "firebase/firestore";
 import { auth, db } from "../firebase/firebaseConfig";
+import {
+  LEGACY_TENANT_ID,
+  LEGACY_TENANT_META,
+  TenantMeta,
+  getCurrentTenantId,
+  setCurrentTenantId,
+  tdoc,
+} from "../firebase/tenant";
+import { getNiche } from "../utils/niches";
 import { AppUser, Permissions } from "../types";
 import { LogService } from "./LogService";
 
-const usersCol = collection(db, "users");
+/** Chave pública usada para achar o e-mail de um usuário ANTES do login. */
+export function loginLookupKey(tenantId: string, username: string) {
+  return `${tenantId}__${encodeURIComponent(username.trim().toLowerCase())}`;
+}
+
+const LAST_TENANT_KEY = "ds_last_tenant";
+export function getLastTenantCode(): string {
+  try {
+    return localStorage.getItem(LAST_TENANT_KEY) || "";
+  } catch {
+    return "";
+  }
+}
+function rememberTenantCode(code: string) {
+  try {
+    if (code) localStorage.setItem(LAST_TENANT_KEY, code);
+    else localStorage.removeItem(LAST_TENANT_KEY);
+  } catch {
+    /* sem armazenamento: segue sem lembrar */
+  }
+}
 
 const LOCKOUT_KEY_PREFIX = "ds_login_attempts_";
 const MAX_ATTEMPTS = 5;
@@ -29,8 +59,12 @@ interface LockoutState {
   lockedUntil: number | null;
 }
 
+function lockKey(username: string) {
+  return `${getCurrentTenantId() || "?"}:${username.toLowerCase()}`;
+}
+
 function readLockout(username: string): LockoutState {
-  const raw = localStorage.getItem(LOCKOUT_KEY_PREFIX + username.toLowerCase());
+  const raw = localStorage.getItem(LOCKOUT_KEY_PREFIX + lockKey(username));
   if (!raw) return { attempts: 0, lockedUntil: null };
   try {
     return JSON.parse(raw);
@@ -41,7 +75,7 @@ function readLockout(username: string): LockoutState {
 
 function writeLockout(username: string, state: LockoutState) {
   localStorage.setItem(
-    LOCKOUT_KEY_PREFIX + username.toLowerCase(),
+    LOCKOUT_KEY_PREFIX + lockKey(username),
     JSON.stringify(state)
   );
 }
@@ -50,15 +84,50 @@ export const AuthService = {
   /** Permite login digitando apenas o "usuário" (nome de usuário). Internamente
    *  buscamos no Firestore qual e-mail está vinculado a esse login. */
   async findEmailByUsername(username: string): Promise<string | null> {
-    const q = query(
-      usersCol,
-      where("loginUsername", "==", username.trim()),
-      limit(1)
-    );
-    const snap = await getDocs(q);
-    if (snap.empty) return null;
-    const data = snap.docs[0].data() as AppUser;
-    return data.email ?? null;
+    const tenantId = getCurrentTenantId();
+    if (!tenantId) return null;
+
+    // Painel original (RIKVEN): continua achando pelo cadastro de usuários.
+    if (tenantId === LEGACY_TENANT_ID) {
+      const q = query(
+        collection(db, "users"),
+        where("loginUsername", "==", username.trim()),
+        limit(1)
+      );
+      const snap = await getDocs(q);
+      if (snap.empty) return null;
+      const data = snap.docs[0].data() as AppUser;
+      return data.email ?? null;
+    }
+
+    // Demais painéis: índice público (só leitura direta, sem listar ninguém).
+    const snap = await getDoc(doc(db, "loginLookup", loginLookupKey(tenantId, username)));
+    if (!snap.exists()) return null;
+    return ((snap.data() as any).email as string) ?? null;
+  },
+
+  /** Descobre a qual painel o usuário logado pertence e carrega os dados dele. */
+  async resolveTenant(uid: string): Promise<TenantMeta> {
+    const idxSnap = await getDoc(doc(db, "userIndex", uid));
+    const tenantId = idxSnap.exists() ? ((idxSnap.data() as any).tenantId as string) : LEGACY_TENANT_ID;
+    return this.loadTenantMeta(tenantId);
+  },
+
+  async loadTenantMeta(tenantId: string): Promise<TenantMeta> {
+    if (tenantId === LEGACY_TENANT_ID) return LEGACY_TENANT_META;
+    const snap = await getDoc(doc(db, "tenants", tenantId));
+    if (!snap.exists()) throw new Error("Painel não encontrado.");
+    const d = snap.data() as any;
+    const ends: Timestamp | undefined = d.trialEndsAt;
+    return {
+      id: tenantId,
+      panelName: d.panelName || "Meu painel",
+      niche: getNiche(d.niche).id,
+      accent: d.accent || undefined,
+      plan: d.plan === "active" ? "active" : "trial",
+      trialEndsAt: ends && typeof ends.toDate === "function" ? ends.toDate() : null,
+      legacy: false,
+    };
   },
 
   isLockedOut(username: string): { locked: boolean; minutesLeft?: number } {
@@ -91,10 +160,18 @@ export const AuthService = {
   },
 
   clearAttempts(username: string) {
-    localStorage.removeItem(LOCKOUT_KEY_PREFIX + username.toLowerCase());
+    localStorage.removeItem(LOCKOUT_KEY_PREFIX + lockKey(username));
   },
 
-  async login(username: string, password: string) {
+  /** Define o painel (empresa) em que o login vai acontecer. Vazio = painel original. */
+  selectTenant(companyCode?: string) {
+    const code = (companyCode || "").trim().toLowerCase();
+    setCurrentTenantId(code || LEGACY_TENANT_ID);
+    return code || LEGACY_TENANT_ID;
+  },
+
+  async login(username: string, password: string, companyCode?: string) {
+    const tenantCode = this.selectTenant(companyCode);
     const lock = this.isLockedOut(username);
     if (lock.locked) {
       throw new Error(
@@ -135,6 +212,7 @@ export const AuthService = {
     }
 
     this.clearAttempts(username);
+    rememberTenantCode(tenantCode === LEGACY_TENANT_ID ? "" : tenantCode);
     await LogService.record({
       userId: credential.user.uid,
       userName: username,
@@ -145,7 +223,8 @@ export const AuthService = {
   },
 
   /** Envia e-mail de redefinição de senha (Firebase cuida do link, sem backend próprio). */
-  async resetPassword(username: string) {
+  async resetPassword(username: string, companyCode?: string) {
+    this.selectTenant(companyCode);
     const email = await this.findEmailByUsername(username);
     if (!email) {
       throw new Error("Usuário não encontrado.");
@@ -164,6 +243,7 @@ export const AuthService = {
       });
     }
     await signOut(auth);
+    setCurrentTenantId(null);
   },
 
   onChange(callback: (user: FirebaseUser | null) => void) {
@@ -171,7 +251,7 @@ export const AuthService = {
   },
 
   async getProfile(uid: string): Promise<AppUser | null> {
-    const snap = await getDoc(doc(db, "users", uid));
+    const snap = await getDoc(tdoc("users", uid));
     if (!snap.exists()) return null;
     return { id: snap.id, ...(snap.data() as any) } as AppUser;
   },

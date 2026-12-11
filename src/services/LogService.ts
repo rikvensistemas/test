@@ -8,9 +8,10 @@ import {
   onSnapshot,
 } from "firebase/firestore";
 import { db } from "../firebase/firebaseConfig";
+import { tcol } from "../firebase/tenant";
 import { LogEntry } from "../types";
 
-const logsCol = collection(db, "logs");
+const logsCol = () => tcol("logs");
 
 export const LogService = {
   async record(entry: Omit<LogEntry, "id" | "createdAt">) {
@@ -18,7 +19,7 @@ export const LogService = {
     // tentativa de login que falha acontece antes de a pessoa estar logada,
     // e o Firestore recusa a gravação do log nesse caso).
     try {
-      await addDoc(logsCol, {
+      await addDoc(logsCol(), {
         ...entry,
         createdAt: serverTimestamp(),
       });
@@ -29,7 +30,7 @@ export const LogService = {
 
   /** Escuta os últimos N logs em tempo real (usado no Dashboard / Auditoria). */
   subscribeRecent(callback: (logs: LogEntry[]) => void, max = 50) {
-    const q = query(logsCol, orderBy("createdAt", "desc"), fsLimit(max));
+    const q = query(logsCol(), orderBy("createdAt", "desc"), fsLimit(max));
     return onSnapshot(q, (snap) => {
       callback(snap.docs.map((d) => ({ id: d.id, ...(d.data() as any) })));
     });

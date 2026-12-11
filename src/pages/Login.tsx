@@ -1,15 +1,17 @@
 import React, { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { BrandHero } from "../components/InteractiveLogo";
 import { BrandMark } from "../components/BrandMark";
 import { Modal } from "../components/Modal";
 import { ThemeToggle } from "../components/ThemeToggle";
-import { AuthService } from "../services/AuthService";
+import { AuthService, getLastTenantCode } from "../services/AuthService";
 import { useAuth } from "../hooks/useAuth";
 
 export default function Login() {
   const navigate = useNavigate();
   const { isAuthenticated } = useAuth();
+  const [params] = useSearchParams();
+  const [companyCode, setCompanyCode] = useState(() => (params.get("empresa") || getLastTenantCode()).toLowerCase());
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -30,7 +32,7 @@ export default function Login() {
     setError(null);
     setLoading(true);
     try {
-      await AuthService.login(username, password);
+      await AuthService.login(username, password, companyCode);
       navigate("/");
     } catch (err: any) {
       setError(err.message || "Não foi possível entrar.");
@@ -45,7 +47,7 @@ export default function Login() {
     setResetMsg(null);
     setResetLoading(true);
     try {
-      const email = await AuthService.resetPassword(resetUsername);
+      const email = await AuthService.resetPassword(resetUsername, companyCode);
       setResetMsg(`Enviamos um link de redefinição de senha para ${email}.`);
     } catch (err: any) {
       setResetError(err.message || "Não foi possível enviar o e-mail de redefinição.");
@@ -75,8 +77,22 @@ export default function Login() {
 
         <form onSubmit={handleSubmit} className="card p-7 space-y-4 mt-5">
           <div>
+            <label>Código da empresa</label>
+            <input
+              value={companyCode}
+              onChange={(e) => setCompanyCode(e.target.value.toLowerCase().replace(/\s+/g, ""))}
+              placeholder="ex.: minha-locadora"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+            />
+            <p className="text-[11px] text-mist-500 mt-1">
+              É o código que você escolheu ao criar o painel. Se você usa o painel RIKVEN original, deixe em branco.
+            </p>
+          </div>
+          <div>
             <label>Usuário</label>
-            <input autoFocus value={username} onChange={(e) => setUsername(e.target.value)} required />
+            <input autoFocus={Boolean(companyCode)} value={username} onChange={(e) => setUsername(e.target.value)} required />
           </div>
           <div>
             <label>Senha</label>
@@ -111,9 +127,20 @@ export default function Login() {
           </button>
         </form>
 
-        <p className="text-center text-xs text-mist-500 mt-6">
-          Acesso restrito. Após 5 tentativas incorretas, o login será bloqueado temporariamente.
-        </p>
+        <div className="mt-6 space-y-2 text-center text-xs text-mist-500">
+          <p>
+            Ainda não tem um painel?{" "}
+            <Link to="/criar-painel" className="font-semibold text-steel hover:underline">
+              Comece o teste grátis
+            </Link>
+          </p>
+          <p>
+            <Link to="/inicio" className="hover:text-mist-100 transition-colors">
+              Voltar para a página inicial
+            </Link>
+          </p>
+          <p>Após 5 tentativas incorretas, o login será bloqueado temporariamente.</p>
+        </div>
       </div>
 
       <Modal open={resetOpen} onClose={() => setResetOpen(false)} title="Redefinir senha">

@@ -15,7 +15,8 @@ import {
   downloadWithdrawalPdf,
   openPrintWindow,
 } from "../../services/DocumentService";
-import { Order, OrderStatus, CHANGEABLE_ORDER_STATUSES, Payment, PaymentMethod, PAYMENT_METHOD_LABELS, CLIENT_CATEGORY_LABELS } from "../../types";
+import { Order, OrderStatus, CHANGEABLE_ORDER_STATUSES, Payment, PaymentMethod, PAYMENT_METHOD_LABELS } from "../../types";
+import { clientCategoryLabel } from "../../utils/niches";
 import { Modal } from "../../components/Modal";
 import { OrderStatusBadge } from "../../components/StatusBadge";
 import { useAuth } from "../../hooks/useAuth";
@@ -35,7 +36,7 @@ function money(v: number) {
 }
 
 export default function OrdersList() {
-  const { can, user } = useAuth();
+  const { can, user, niche } = useAuth();
   const navigate = useNavigate();
   const [orders, setOrders] = useState<Order[]>([]);
   const [searchParams, setSearchParams] = useSearchParams();
@@ -574,7 +575,7 @@ export default function OrdersList() {
             </p>
             <p>
               <span className="text-mist-500">Categoria do cliente:</span>{" "}
-              {summaryOrder.clientCategory ? CLIENT_CATEGORY_LABELS[summaryOrder.clientCategory] : "—"}
+              {clientCategoryLabel(summaryOrder.clientCategory, niche)}
             </p>
             {summaryOrder.clientCategoryNotes && (
               <p>

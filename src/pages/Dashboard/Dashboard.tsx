@@ -17,7 +17,7 @@ import { Icon } from "../../components/Icon";
 
 export default function Dashboard() {
   const navigate = useNavigate();
-  const { user, can, isAdmin } = useAuth();
+  const { user, can, isAdmin, niche } = useAuth();
   const [clients, setClients] = useState<Client[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
@@ -210,15 +210,17 @@ export default function Dashboard() {
           Marque o andamento de cada pedido diretamente aqui — o estoque (reservado, em prova, alugado, disponível)
           se ajusta sozinho quando o status muda.
         </p>
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
-          <DashboardStagePanel
-            title="Provas"
-            dateField="fittingDate"
-            orders={provaPendente}
-            daysAhead={10}
-            canEdit={canEditOrders}
-            onStatusChange={handleStatusChange}
-          />
+        <div className={`grid grid-cols-1 ${niche.features.fittings ? "lg:grid-cols-3" : "lg:grid-cols-2"} gap-4 items-start`}>
+          {niche.features.fittings && (
+            <DashboardStagePanel
+              title="Provas"
+              dateField="fittingDate"
+              orders={provaPendente}
+              daysAhead={10}
+              canEdit={canEditOrders}
+              onStatusChange={handleStatusChange}
+            />
+          )}
           <DashboardStagePanel
             title="Retiradas"
             dateField="pickupDate"

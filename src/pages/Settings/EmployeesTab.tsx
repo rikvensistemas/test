@@ -300,7 +300,7 @@ export default function EmployeesTab() {
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="usuario@diamondsect.local"
+                placeholder="usuario@empresa.com"
               />
             </div>
             <div>

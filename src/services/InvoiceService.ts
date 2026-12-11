@@ -1,17 +1,18 @@
 import { collection, doc, getDoc, onSnapshot, serverTimestamp, setDoc } from "firebase/firestore";
 import { db } from "../firebase/firebaseConfig";
+import { tcol, tdoc } from "../firebase/tenant";
 import { Invoice, InvoiceStatus } from "../types";
 import { LogService } from "./LogService";
 
-const invoicesCol = collection(db, "invoices");
+const invoicesCol = () => tcol("invoices");
 
 function invoiceRef(orderId: string) {
-  return doc(db, "invoices", orderId);
+  return tdoc("invoices", orderId);
 }
 
 export const InvoiceService = {
   subscribeAll(cb: (invoices: Invoice[]) => void) {
-    return onSnapshot(invoicesCol, (snap) => {
+    return onSnapshot(invoicesCol(), (snap) => {
       cb(snap.docs.map((d) => ({ id: d.id, ...(d.data() as any) })) as Invoice[]);
     });
   },

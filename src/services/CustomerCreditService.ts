@@ -1,8 +1,9 @@
 import { addDoc, collection, doc, onSnapshot, query, runTransaction, serverTimestamp, where } from "firebase/firestore";
 import { db } from "../firebase/firebaseConfig";
+import { tcol, tdoc } from "../firebase/tenant";
 import { Client } from "../types";
 
-const creditsCol = collection(db, "customerCredits");
+const creditsCol = () => tcol("customerCredits");
 
 export interface CustomerCreditEntry {
   id: string;
@@ -27,7 +28,7 @@ export const CustomerCreditService = {
     user: { id: string; name: string },
     order?: { id: string; orderNumber: string }
   ) {
-    const clientRef = doc(db, "clients", clientId);
+    const clientRef = tdoc("clients", clientId);
     let balanceAfter = 0;
 
     await runTransaction(db, async (tx) => {
@@ -44,7 +45,7 @@ export const CustomerCreditService = {
       tx.update(clientRef, { availableCredit: balanceAfter, updatedAt: serverTimestamp() });
     });
 
-    await addDoc(creditsCol, {
+    await addDoc(creditsCol(), {
       clientId,
       delta,
       reason,
@@ -62,7 +63,7 @@ export const CustomerCreditService = {
   subscribeForClient(clientId: string, callback: (entries: CustomerCreditEntry[]) => void) {
     // Só filtra por clientId (sem orderBy) para não exigir a criação manual
     // de um índice composto no Firestore — a ordenação é feita aqui mesmo.
-    const q = query(creditsCol, where("clientId", "==", clientId));
+    const q = query(creditsCol(), where("clientId", "==", clientId));
     return onSnapshot(q, (snap) => {
       const entries = snap.docs.map((d) => ({ id: d.id, ...(d.data() as any) })) as CustomerCreditEntry[];
       entries.sort((a, b) => {

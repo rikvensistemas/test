@@ -1,0 +1,150 @@
+import {
+  collection,
+  doc,
+  CollectionReference,
+  DocumentReference,
+  Firestore,
+} from "firebase/firestore";
+import { db } from "./firebaseConfig";
+import { DEFAULT_NICHE_ID, NicheId } from "../utils/niches";
+
+/**
+ * ISOLAMENTO POR PAINEL (multi-empresa)
+ * ----------------------------------------------------------------------------
+ * Cada empresa que cria um painel ganha um "espaço" próprio no Firestore:
+ *
+ *     tenants/{codigo-da-empresa}/clients/...
+ *     tenants/{codigo-da-empresa}/orders/...
+ *     tenants/{codigo-da-empresa}/products/...   (e assim por diante)
+ *
+ * Todo o sistema acessa o banco SÓ por aqui (tcol / tdoc). Como o caminho
+ * sempre começa pelo painel ativo, um painel não consegue ler nem gravar nos
+ * dados de outro — e as regras do Firestore (firestore.rules) reforçam isso
+ * no servidor.
+ *
+ * O painel original (RIKVEN) continua usando as coleções na raiz do banco,
+ * exatamente como sempre foi — por isso nenhum dado existente precisa ser
+ * migrado. Ele é tratado como o painel "legado".
+ */
+
+export const LEGACY_TENANT_ID = "rikven";
+
+export interface TenantMeta {
+  id: string;
+  /** Nome do painel — a empresa pode renomear quando quiser. */
+  panelName: string;
+  niche: NicheId;
+  /** Cor de destaque escolhida pela empresa (hex). */
+  accent?: string;
+  plan: "legacy" | "trial" | "active";
+  trialEndsAt?: Date | null;
+  legacy: boolean;
+}
+
+export const LEGACY_TENANT_META: TenantMeta = {
+  id: LEGACY_TENANT_ID,
+  panelName: "RIKVEN Sistemas",
+  niche: "trajes",
+  plan: "legacy",
+  trialEndsAt: null,
+  legacy: true,
+};
+
+let currentId: string | null = null;
+let currentMeta: TenantMeta | null = null;
+
+export function setCurrentTenant(meta: TenantMeta | null) {
+  currentMeta = meta;
+  currentId = meta ? meta.id : null;
+}
+
+/** Só troca o id (usado no login, antes de o painel ser carregado). */
+export function setCurrentTenantId(id: string | null) {
+  currentId = id;
+  if (!id || currentMeta?.id !== id) currentMeta = null;
+}
+
+export function getCurrentTenantId(): string | null {
+  return currentId;
+}
+
+export function getCurrentTenantMeta(): TenantMeta | null {
+  return currentMeta;
+}
+
+export function getCurrentNicheId(): NicheId {
+  return currentMeta?.niche || DEFAULT_NICHE_ID;
+}
+
+export function getPanelName(): string {
+  return currentMeta?.panelName || "Sistema de Locação";
+}
+
+function requireId(): string {
+  if (!currentId) {
+    throw new Error("Nenhum painel ativo. Faça login para continuar.");
+  }
+  return currentId;
+}
+
+export function isLegacyTenant(id: string | null = currentId) {
+  return id === LEGACY_TENANT_ID;
+}
+
+/** Segmentos de caminho de uma coleção do painel ativo. */
+function base(tenantId: string): string[] {
+  return tenantId === LEGACY_TENANT_ID ? [] : ["tenants", tenantId];
+}
+
+/** Coleção do painel ativo (ex.: tcol("orders")). */
+export function tcol(name: string): CollectionReference {
+  const id = requireId();
+  const [first, ...rest] = [...base(id), name];
+  return collection(db, first, ...rest);
+}
+
+/** Documento do painel ativo (ex.: tdoc("orders", id)). */
+export function tdoc(name: string, ...segments: string[]): DocumentReference {
+  const id = requireId();
+  const [first, ...rest] = [...base(id), name, ...segments];
+  return doc(db, first, ...rest);
+}
+
+/** Versões para uma instância específica do Firestore (sessão secundária). */
+export function tdocIn(database: Firestore, name: string, ...segments: string[]): DocumentReference {
+  const id = requireId();
+  const [first, ...rest] = [...base(id), name, ...segments];
+  return doc(database, first, ...rest);
+}
+
+/** Coleção de um painel específico (usado no login, antes de existir painel ativo). */
+export function tcolFor(tenantId: string, name: string): CollectionReference {
+  const [first, ...rest] = [...base(tenantId), name];
+  return collection(db, first, ...rest);
+}
+
+/** Código de empresa válido: letras minúsculas, números e hífen (3 a 30). */
+export const TENANT_CODE_RE = /^[a-z0-9](?:[a-z0-9-]{1,28})[a-z0-9]$/;
+export const RESERVED_TENANT_CODES = new Set([
+  "rikven",
+  "admin",
+  "app",
+  "www",
+  "api",
+  "login",
+  "suporte",
+  "teste",
+  "painel",
+  "sistema",
+]);
+
+export function slugify(text: string): string {
+  return text
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 30)
+    .replace(/-+$/g, "");
+}

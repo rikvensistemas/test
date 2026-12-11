@@ -3,7 +3,8 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { ProductService } from "../../services/ProductService";
 import { OrderService } from "../../services/OrderService";
 import { StockSyncService } from "../../services/StockSyncService";
-import { Product, Order, CLIENT_CATEGORY_LABELS } from "../../types";
+import { Product, Order } from "../../types";
+import { clientCategoryLabel } from "../../utils/niches";
 import { effectiveItemComponents } from "../../utils/components";
 import { dateBR, todayYMD } from "../../utils/dates";
 import { Modal, ConfirmDialog } from "../../components/Modal";
@@ -78,7 +79,7 @@ const EMPTY_PRODUCT: Omit<Product, "id" | "status"> = {
 };
 
 export default function ProductsList() {
-  const { can } = useAuth();
+  const { can, niche } = useAuth();
   const navigate = useNavigate();
   const [products, setProducts] = useState<Product[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
@@ -599,11 +600,13 @@ export default function ProductsList() {
 
           <div>
             <label>Tipo do produto</label>
-            <input value={form.productType} onChange={(e) => update("productType", e.target.value)} />
+            <input list="niche-product-types" value={form.productType} onChange={(e) => update("productType", e.target.value)} />
+            <datalist id="niche-product-types">{niche.productTypes.map((t) => <option key={t} value={t} />)}</datalist>
           </div>
           <div>
             <label>Categoria</label>
-            <input value={form.category} onChange={(e) => update("category", e.target.value)} />
+            <input list="niche-categories" value={form.category} onChange={(e) => update("category", e.target.value)} />
+            <datalist id="niche-categories">{niche.categories.map((t) => <option key={t} value={t} />)}</datalist>
           </div>
           <div>
             <label>Subcategoria</label>
@@ -810,7 +813,7 @@ export default function ProductsList() {
                 <th>Categoria</th>
                 {componentAvailability && <th>Componentes</th>}
                 <th>Qtd.</th>
-                <th>Prova</th>
+                {niche.features.fittings && <th>Prova</th>}
                 <th>Retirada</th>
                 <th>Devolução</th>
                 <th>Status</th>
@@ -831,7 +834,7 @@ export default function ProductsList() {
                     <td className="text-diamond">{o.orderNumber}</td>
                     <td>{o.clientName}</td>
                     <td>
-                      {o.clientCategory ? CLIENT_CATEGORY_LABELS[o.clientCategory] : "—"}
+                      {clientCategoryLabel(o.clientCategory, niche)}
                       {o.clientCategoryNotes && (
                         <p className="text-[11px] text-mist-500 mt-0.5 max-w-[160px] whitespace-normal">
                           {o.clientCategoryNotes}
@@ -842,7 +845,7 @@ export default function ProductsList() {
                       <td>{effectiveItemComponents(item, liveAvailabilityProduct)?.join(", ") || "—"}</td>
                     )}
                     <td>{item.quantity}</td>
-                    <td>{dateBR(o.fittingDate)}</td>
+                    {niche.features.fittings && <td>{dateBR(o.fittingDate)}</td>}
                     <td>{dateBR(o.pickupDate)}</td>
                     <td>{dateBR(o.returnDate)}</td>
                     <td>{o.status}</td>
@@ -851,7 +854,7 @@ export default function ProductsList() {
               })}
               {occupyingOrders.length === 0 && (
                 <tr>
-                  <td colSpan={componentAvailability ? 9 : 8} className="text-center text-mist-500 py-6">
+                  <td colSpan={(componentAvailability ? 9 : 8) - (niche.features.fittings ? 0 : 1)} className="text-center text-mist-500 py-6">
                     Nenhum pedido ativo usando este produto — 100% livre.
                   </td>
                 </tr>

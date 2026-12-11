@@ -11,17 +11,18 @@ import {
 } from "firebase/firestore";
 import { signInWithEmailAndPassword, signOut } from "firebase/auth";
 import { db } from "../firebase/firebaseConfig";
+import { tcol, tdoc, tdocIn } from "../firebase/tenant";
 import { getSecondaryAuth, getSecondaryDb } from "../firebase/secondaryAuth";
 import { AuthService } from "./AuthService";
 import { Order, Payment, PaymentMethod } from "../types";
 import { LogService } from "./LogService";
 import { StockSyncService } from "./StockSyncService";
 
-const paymentsCol = collection(db, "payments");
+const paymentsCol = () => tcol("payments");
 
 export const PaymentService = {
   subscribeAll(callback: (payments: Payment[]) => void) {
-    const q = query(paymentsCol, orderBy("date", "desc"));
+    const q = query(paymentsCol(), orderBy("date", "desc"));
     return onSnapshot(q, (snap) => {
       callback(snap.docs.map((d) => ({ id: d.id, ...(d.data() as any) })) as Payment[]);
     });
@@ -30,7 +31,7 @@ export const PaymentService = {
   /** Escuta os pagamentos de um único pedido (sem orderBy, para não exigir
    * um índice composto no Firestore — a ordenação é feita aqui mesmo). */
   subscribeForOrder(orderId: string, callback: (payments: Payment[]) => void) {
-    const q = query(paymentsCol, where("orderId", "==", orderId));
+    const q = query(paymentsCol(), where("orderId", "==", orderId));
     return onSnapshot(q, (snap) => {
       const payments = snap.docs.map((d) => ({ id: d.id, ...(d.data() as any) })) as Payment[];
       payments.sort((a, b) => (a.date < b.date ? 1 : -1));
@@ -50,8 +51,8 @@ export const PaymentService = {
     if (!(data.amount > 0)) throw new Error("Informe um valor de pagamento maior que zero.");
     if (!data.date) throw new Error("Informe a data do pagamento.");
 
-    const orderRef = doc(db, "orders", order.id);
-    const paymentRef = doc(paymentsCol);
+    const orderRef = tdoc("orders", order.id);
+    const paymentRef = doc(paymentsCol());
     let orderNumberForLog = order.id;
     // Pedido que ainda era orçamento e recebeu o primeiro pagamento vira "Confirmado".
     let becameConfirmed = false;
@@ -157,7 +158,7 @@ export const PaymentService = {
     }
 
     const secondaryDb = getSecondaryDb();
-    const profileSnap = await getDoc(doc(secondaryDb, "users", credential.user.uid));
+    const profileSnap = await getDoc(tdocIn(secondaryDb, "users", credential.user.uid));
     const profile = profileSnap.exists() ? (profileSnap.data() as any) : null;
 
     if (!profile || (profile.role !== "admin" && profile.role !== "manager")) {
@@ -165,8 +166,8 @@ export const PaymentService = {
       throw new Error("Esse usuário não tem permissão de administrador ou gerente.");
     }
 
-    const paymentRef = doc(secondaryDb, "payments", paymentId);
-    const orderRef = doc(secondaryDb, "orders", order.id);
+    const paymentRef = tdocIn(secondaryDb, "payments", paymentId);
+    const orderRef = tdocIn(secondaryDb, "orders", order.id);
     let removedAmount = 0;
     let orderNumberForLog = order.id;
 

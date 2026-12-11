@@ -1,4 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { getCurrentTenantMeta } from "../firebase/tenant";
+import { applyAccent } from "../utils/accent";
 
 export type Theme = "light" | "dark";
 
@@ -32,6 +34,8 @@ function applyTheme(theme: Theme, animate: boolean) {
     window.setTimeout(() => root.classList.remove("theme-switching"), 400);
   }
   root.classList.toggle("dark", theme === "dark");
+  // A cor de destaque do painel é calculada por tema (mais clara no escuro).
+  applyAccent(getCurrentTenantMeta()?.accent);
   document
     .querySelector('meta[name="theme-color"]')
     ?.setAttribute("content", theme === "dark" ? "#0B0D12" : "#F3F5F9");

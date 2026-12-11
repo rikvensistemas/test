@@ -60,6 +60,8 @@ export default {
       fontFamily: {
         display: ["'Manrope'", "sans-serif"],
         body: ["'Manrope'", "sans-serif"],
+        // Títulos da página inicial e da criação de painel.
+        marca: ["'Bricolage Grotesque'", "'Manrope'", "sans-serif"],
       },
       boxShadow: {
         card: "var(--shadow-card)",

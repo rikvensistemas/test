@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { getPanelName } from "../../firebase/tenant";
 import { OrderService } from "../../services/OrderService";
 import { ProductService } from "../../services/ProductService";
 import { ClientService } from "../../services/ClientService";
@@ -278,7 +279,7 @@ export default function PickingList() {
 
   function handlePrint() {
     const html = `
-      <h1 style="font-family:Georgia,serif;text-align:center;">Lista de separação — RIKVEN Sistemas</h1>
+      <h1 style="font-family:Georgia,serif;text-align:center;">Lista de separação — ${getPanelName()}</h1>
       <p style="text-align:center;color:#666;font-size:12px;">${rows.length} item(ns)</p>
       <table style="width:100%;border-collapse:collapse;font-size:11px;">
         <thead><tr>${columns.map((c) => `<th style="text-align:left;border-bottom:1px solid #ccc;padding:4px;">${c.label}</th>`).join("")}</tr></thead>
@@ -308,7 +309,7 @@ export default function PickingList() {
   }
 
   function handleExportPdf() {
-    exportTablePdf("Lista de separação — RIKVEN Sistemas", columns, exportRows(), `lista-separacao-${Date.now()}.pdf`, [
+    exportTablePdf(`Lista de separação — ${getPanelName()}`, columns, exportRows(), `lista-separacao-${Date.now()}.pdf`, [
       `${rows.length} item(ns) no período selecionado`,
     ]);
   }

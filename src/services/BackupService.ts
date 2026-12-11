@@ -1,5 +1,6 @@
 import { collection, doc, getDoc, getDocs, setDoc, Timestamp, writeBatch } from "firebase/firestore";
 import { db } from "../firebase/firebaseConfig";
+import { tcol, tdoc } from "../firebase/tenant";
 import { CLOUDINARY_CLOUD_NAME, isCloudinaryConfigured } from "../cloudinary/cloudinaryConfig";
 import { CloudinaryService } from "./CloudinaryService";
 import { LogService } from "./LogService";
@@ -83,7 +84,7 @@ async function exportBackup(
     const c = FIRESTORE_COLLECTIONS[i];
     onProgress({ phase: "firestore", message: `Lendo ${c.label}…`, done: i, total });
     try {
-      const snap = await getDocs(collection(db, c.name));
+      const snap = await getDocs(tcol(c.name));
       const documents: BackupDoc[] = snap.docs.map((d) => ({ id: d.id, data: serializeValue(d.data()) }));
       const file: BackupCollectionFile = {
         collection: c.name,
@@ -315,7 +316,7 @@ async function importBackup(
     let existing = new Set<string>();
     if (addOnly) {
       try {
-        existing = new Set((await getDocs(collection(db, c.name))).docs.map((d) => d.id));
+        existing = new Set((await getDocs(tcol(c.name))).docs.map((d) => d.id));
       } catch (err: any) {
         report.errors.push(`Não foi possível conferir "${c.name}": ${err?.message || err}`);
         line.failed = preview.files.get(c.name)!.documents.length;
@@ -338,7 +339,7 @@ async function importBackup(
       // Contador de pedidos: nunca volta para um número menor (evitaria repetir nº de pedido).
       if (c.name === "companySettings" && d.id === "counters") {
         try {
-          const cur = await getDoc(doc(db, "companySettings", "counters"));
+          const cur = await getDoc(tdoc("companySettings", "counters"));
           const curN = Number(cur.exists() ? (cur.data() as any).lastOrderNumber : 0) || 0;
           data = { ...data, lastOrderNumber: Math.max(curN, Number(data?.lastOrderNumber) || 0) };
         } catch {
@@ -352,14 +353,14 @@ async function importBackup(
       const chunk = toWrite.slice(start, start + 400);
       try {
         const batch = writeBatch(db);
-        chunk.forEach((x) => batch.set(doc(db, c.name, x.id), x.data));
+        chunk.forEach((x) => batch.set(tdoc(c.name, x.id), x.data));
         await batch.commit();
         line.written += chunk.length;
       } catch {
         // Se o lote falhar, tenta um a um para saber exatamente quais deram erro.
         for (const x of chunk) {
           try {
-            await setDoc(doc(db, c.name, x.id), x.data);
+            await setDoc(tdoc(c.name, x.id), x.data);
             line.written++;
           } catch (err: any) {
             line.failed++;

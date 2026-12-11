@@ -1,0 +1,42 @@
+import React from "react";
+import { Link } from "react-router-dom";
+import { useAuth } from "../hooks/useAuth";
+
+/** Faixa do teste grátis: mostra quantos dias restam (some no painel original). */
+export function TrialBanner() {
+  const { tenant, isAdmin } = useAuth();
+  if (!tenant || tenant.legacy || tenant.plan !== "trial" || !tenant.trialEndsAt) return null;
+
+  const msLeft = tenant.trialEndsAt.getTime() - Date.now();
+  const days = Math.ceil(msLeft / 86_400_000);
+  const expired = msLeft <= 0;
+  const urgent = !expired && days <= 3;
+
+  const tone = expired
+    ? "border-danger/40 bg-danger/10 text-danger"
+    : urgent
+    ? "border-warn/40 bg-warn/10 text-warn"
+    : "border-steel/30 bg-steel/10 text-mist-300";
+
+  return (
+    <div className={`mb-4 rounded-xl border px-4 py-2.5 text-sm flex flex-wrap items-center gap-x-3 gap-y-1 ${tone}`}>
+      <span className="font-semibold">
+        {expired
+          ? "Seu teste grátis terminou."
+          : days === 1
+          ? "Seu teste grátis termina amanhã."
+          : `Teste grátis: ${days} dias restantes.`}
+      </span>
+      <span className="text-mist-500">
+        {expired
+          ? "Seus dados continuam guardados. Fale com a RIKVEN para ativar o painel."
+          : "Use tudo à vontade: pedidos, estoque, agenda, caixa e equipe."}
+      </span>
+      {isAdmin && (
+        <Link to="/configuracoes" className="ml-auto text-xs font-semibold underline underline-offset-2 hover:opacity-80">
+          Personalizar painel
+        </Link>
+      )}
+    </div>
+  );
+}

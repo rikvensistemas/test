@@ -14,6 +14,7 @@ import {
 } from "firebase/firestore";
 import { signInWithEmailAndPassword, signOut } from "firebase/auth";
 import { db } from "../firebase/firebaseConfig";
+import { isLegacyTenant, tcol, tdoc, tdocIn } from "../firebase/tenant";
 import { getSecondaryAuth, getSecondaryDb } from "../firebase/secondaryAuth";
 import { Order, OrderItem, OrderStatus, Product } from "../types";
 import { LogService } from "./LogService";
@@ -25,8 +26,8 @@ import { AuthService } from "./AuthService";
 import { searchKey } from "../utils/text";
 import { firstDateError } from "../utils/orderDates";
 
-const ordersCol = collection(db, "orders");
-const countersRef = doc(db, "companySettings", "counters");
+const ordersCol = () => tcol("orders");
+const countersRef = () => tdoc("companySettings", "counters");
 
 /** Status que efetivamente "ocupam" o produto numa janela de datas. */
 const ACTIVE_STATUSES: OrderStatus[] = [
@@ -76,7 +77,7 @@ function rangesOverlap(aStart?: string, aEnd?: string, bStart?: string, bEnd?: s
 
 export const OrderService = {
   subscribeAll(callback: (orders: Order[]) => void) {
-    const q = query(ordersCol, orderBy("createdAt", "desc"));
+    const q = query(ordersCol(), orderBy("createdAt", "desc"));
     return onSnapshot(q, (snap) => {
       callback(snap.docs.map((d) => ({ id: d.id, ...(d.data() as any) })) as Order[]);
     });
@@ -86,7 +87,7 @@ export const OrderService = {
    * Sem orderBy no Firestore de propósito (where + orderBy exigiria índice composto);
    * a ordenação é feita aqui, no navegador. */
   subscribeByClient(clientId: string, callback: (orders: Order[]) => void, onError?: (e: Error) => void) {
-    const q = query(ordersCol, where("clientId", "==", clientId));
+    const q = query(ordersCol(), where("clientId", "==", clientId));
     return onSnapshot(
       q,
       (snap) => {
@@ -100,19 +101,19 @@ export const OrderService = {
   },
 
   async getById(id: string): Promise<Order | null> {
-    const snap = await getDoc(doc(db, "orders", id));
+    const snap = await getDoc(tdoc("orders", id));
     if (!snap.exists()) return null;
     return { id: snap.id, ...(snap.data() as any) } as Order;
   },
 
-  /** Gera o próximo número sequencial DS-000001, DS-000002... de forma atômica. */
+  /** Gera o próximo número sequencial (DS-000001 no painel original, PED-000001 nos demais) de forma atômica. */
   async nextOrderNumber(): Promise<string> {
     return runTransaction(db, async (tx) => {
-      const snap = await tx.get(countersRef);
+      const snap = await tx.get(countersRef());
       const current = snap.exists() ? snap.data().lastOrderNumber || 0 : 0;
       const next = current + 1;
-      tx.set(countersRef, { lastOrderNumber: next }, { merge: true });
-      return `DS-${String(next).padStart(6, "0")}`;
+      tx.set(countersRef(), { lastOrderNumber: next }, { merge: true });
+      return `${isLegacyTenant() ? "DS" : "PED"}-${String(next).padStart(6, "0")}`;
     });
   },
 
@@ -124,7 +125,7 @@ export const OrderService = {
     ignoreOrderId?: string
   ): Promise<ConflictInfo[]> {
     const conflicts: ConflictInfo[] = [];
-    const allOrdersSnap = await getDocs(query(ordersCol, where("status", "in", ACTIVE_STATUSES)));
+    const allOrdersSnap = await getDocs(query(ordersCol(), where("status", "in", ACTIVE_STATUSES)));
     const orders = allOrdersSnap.docs
       .map((d) => ({ id: d.id, ...(d.data() as any) } as Order))
       .filter((o) => o.id !== ignoreOrderId);
@@ -214,7 +215,7 @@ export const OrderService = {
     if (dateError) throw new Error(dateError);
     const orderNumber = await this.nextOrderNumber();
     const { totalValue, openValue } = calcTotals(data);
-    const ref = await addDoc(ordersCol, {
+    const ref = await addDoc(ordersCol(), {
       ...data,
       orderNumber,
       totalValue,
@@ -255,7 +256,7 @@ export const OrderService = {
       const totals = calcTotals(merged);
       patch = { ...patch, ...totals };
     }
-    await updateDoc(doc(db, "orders", id), { ...patch, updatedAt: serverTimestamp() });
+    await updateDoc(tdoc("orders", id), { ...patch, updatedAt: serverTimestamp() });
     await LogService.record({
       userId: user.id,
       userName: user.name,
@@ -278,7 +279,7 @@ export const OrderService = {
    * cancelWithApproval, que pede a senha antes de chegar aqui. */
   async remove(id: string, user: { id: string; name: string }) {
     const current = await this.getById(id);
-    await updateDoc(doc(db, "orders", id), {
+    await updateDoc(tdoc("orders", id), {
       status: "cancelado" as OrderStatus,
       openValue: 0,
       updatedAt: serverTimestamp(),
@@ -327,7 +328,7 @@ export const OrderService = {
     }
 
     const secondaryDb = getSecondaryDb();
-    const profileSnap = await getDoc(doc(secondaryDb, "users", credential.user.uid));
+    const profileSnap = await getDoc(tdocIn(secondaryDb, "users", credential.user.uid));
     const profile = profileSnap.exists() ? (profileSnap.data() as any) : null;
 
     if (!profile || (profile.role !== "admin" && profile.role !== "manager")) {
@@ -344,7 +345,7 @@ export const OrderService = {
     try {
       // Só essa transição de status exige aprovação — por isso é feita com a
       // sessão de quem aprovou, para satisfazer a regra do Firestore.
-      await updateDoc(doc(secondaryDb, "orders", orderId), {
+      await updateDoc(tdocIn(secondaryDb, "orders", orderId), {
         status: "cancelado",
         openValue: 0,
         updatedAt: serverTimestamp(),

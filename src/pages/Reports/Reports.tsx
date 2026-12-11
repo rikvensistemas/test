@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { getPanelName } from "../../firebase/tenant";
 import { useNavigate } from "react-router-dom";
 import { OrderService } from "../../services/OrderService";
 import { ProductService } from "../../services/ProductService";
@@ -338,7 +339,7 @@ export default function Reports() {
 
   function handlePrint() {
     const html = `
-      <h1 style="font-family:Georgia,serif;text-align:center;">Relatório — RIKVEN Sistemas</h1>
+      <h1 style="font-family:Georgia,serif;text-align:center;">Relatório — ${getPanelName()}</h1>
       <p style="text-align:center;color:#666;font-size:12px;">${rows.length} item(ns) · ${distinctOrderIds.size} pedido(s)</p>
       <table style="width:100%;border-collapse:collapse;font-size:11px;">
         <thead><tr>${columns.map((c) => `<th style="text-align:left;border-bottom:1px solid #ccc;padding:4px;">${c.label}</th>`).join("")}</tr></thead>
@@ -351,11 +352,11 @@ export default function Reports() {
             .join("")}
         </tbody>
       </table>`;
-    openPrintWindow(html, "Relatório RIKVEN Sistemas");
+    openPrintWindow(html, `Relatório ${getPanelName()}`);
   }
 
   function handleExportPdf() {
-    exportTablePdf("Relatório — RIKVEN Sistemas", columns, exportRows(), `relatorio-${Date.now()}.pdf`, [
+    exportTablePdf(`Relatório — ${getPanelName()}`, columns, exportRows(), `relatorio-${Date.now()}.pdf`, [
       `${rows.length} item(ns) · ${distinctOrderIds.size} pedido(s) · Total: ${money(totalValueSum)}`,
     ]);
   }

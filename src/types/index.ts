@@ -40,7 +40,7 @@ export const ROLE_LABELS: Record<UserRole, string> = {
 export interface AppUser {
   id: string; // uid do Firebase Auth
   loginUsername: string; // nome usado no login
-  email: string; // e-mail interno vinculado (formato usuario@diamondsect.local)
+  email: string; // e-mail interno vinculado (e-mail de acesso da conta)
   name: string;
   role: UserRole;
   active: boolean;
@@ -186,9 +186,11 @@ export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   credito_cliente: "Crédito do cliente",
 };
 
-export type ClientCategory = "noivo" | "padrinho_madrinha" | "debutante" | "formando" | "convidado";
+/** Id da categoria do cliente. As opções vêm do nicho do painel (utils/niches.ts); os ids antigos continuam válidos. */
+export type ClientCategory = string;
 
-export const CLIENT_CATEGORY_LABELS: Record<ClientCategory, string> = {
+/** Rótulos dos ids antigos (painel RIKVEN). Para exibir, prefira clientCategoryLabel(). */
+export const CLIENT_CATEGORY_LABELS: Record<string, string> = {
   noivo: "Noivo(a)",
   padrinho_madrinha: "Padrinho/Madrinha",
   debutante: "Debutante",

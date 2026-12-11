@@ -1,12 +1,13 @@
 import { createUserWithEmailAndPassword, signOut } from "firebase/auth";
 import { collection, doc, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc } from "firebase/firestore";
 import { db } from "../firebase/firebaseConfig";
+import { getCurrentTenantId, isLegacyTenant, tcol, tdoc } from "../firebase/tenant";
 import { getSecondaryAuth } from "../firebase/secondaryAuth";
 import { AppUser, ModuleKey, PermissionAction, Permissions, UserRole } from "../types";
 import { LogService } from "./LogService";
-import { AuthService } from "./AuthService";
+import { AuthService, loginLookupKey } from "./AuthService";
 
-const usersCol = collection(db, "users");
+const usersCol = () => tcol("users");
 
 export const ALL_MODULES: ModuleKey[] = [
   "dashboard",
@@ -49,7 +50,7 @@ export function defaultSellerPermissions(): Permissions {
 
 export const EmployeeService = {
   subscribeAll(callback: (users: AppUser[]) => void) {
-    const q = query(usersCol, orderBy("name", "asc"));
+    const q = query(usersCol(), orderBy("name", "asc"));
     return onSnapshot(q, (snap) => {
       callback(snap.docs.map((d) => ({ id: d.id, ...(d.data() as any) })) as AppUser[]);
     });
@@ -70,7 +71,7 @@ export const EmployeeService = {
     const uid = credential.user.uid;
     await signOut(secondaryAuth); // não deixa a sessão secundária pendurada
 
-    await setDoc(doc(db, "users", uid), {
+    await setDoc(tdoc("users", uid), {
       loginUsername: login,
       email: data.email,
       name: data.name,
@@ -79,6 +80,13 @@ export const EmployeeService = {
       permissions: data.permissions,
       createdAt: serverTimestamp(),
     });
+
+    // Painéis novos: o funcionário precisa ser "achado" pelo login e ligado ao painel.
+    const tenantId = getCurrentTenantId();
+    if (tenantId && !isLegacyTenant(tenantId)) {
+      await setDoc(doc(db, "userIndex", uid), { tenantId });
+      await setDoc(doc(db, "loginLookup", loginLookupKey(tenantId, login)), { tenantId, uid, email: data.email });
+    }
 
     await LogService.record({
       userId: admin.id,
@@ -93,7 +101,7 @@ export const EmployeeService = {
   },
 
   async updatePermissions(uid: string, permissions: Permissions, admin: { id: string; name: string }) {
-    await updateDoc(doc(db, "users", uid), { permissions });
+    await updateDoc(tdoc("users", uid), { permissions });
     await LogService.record({
       userId: admin.id,
       userName: admin.name,
@@ -104,7 +112,7 @@ export const EmployeeService = {
   },
 
   async setActive(uid: string, active: boolean, admin: { id: string; name: string }) {
-    await updateDoc(doc(db, "users", uid), { active });
+    await updateDoc(tdoc("users", uid), { active });
     await LogService.record({
       userId: admin.id,
       userName: admin.name,
@@ -115,6 +123,6 @@ export const EmployeeService = {
   },
 
   async updateBasicInfo(uid: string, data: { name: string; role: UserRole }) {
-    await updateDoc(doc(db, "users", uid), data);
+    await updateDoc(tdoc("users", uid), data);
   },
 };

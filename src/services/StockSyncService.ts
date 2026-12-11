@@ -1,9 +1,10 @@
 import { collection, doc, getDocs, query, serverTimestamp, updateDoc, where } from "firebase/firestore";
 import { db } from "../firebase/firebaseConfig";
+import { tcol, tdoc } from "../firebase/tenant";
 import { Order, OrderStatus } from "../types";
 import { ProductService, computeStatus } from "./ProductService";
 
-const ordersCol = collection(db, "orders");
+const ordersCol = () => tcol("orders");
 
 /** Status em que o pedido efetivamente "segura" uma unidade física do produto. */
 const HOLDING_STATUSES: OrderStatus[] = ["confirmado", "em_prova", "ajuste_andamento", "pronto_retirada", "retirado"];
@@ -24,7 +25,7 @@ export const StockSyncService = {
     const product = await ProductService.getById(productId);
     if (!product) return;
 
-    const snap = await getDocs(query(ordersCol, where("status", "in", HOLDING_STATUSES)));
+    const snap = await getDocs(query(ordersCol(), where("status", "in", HOLDING_STATUSES)));
     let reserved = 0;
     let fitting = 0;
     let rented = 0;
@@ -52,7 +53,7 @@ export const StockSyncService = {
     };
     const status = computeStatus({ ...product, ...patch });
 
-    await updateDoc(doc(db, "products", productId), { ...patch, status, updatedAt: serverTimestamp() });
+    await updateDoc(tdoc("products", productId), { ...patch, status, updatedAt: serverTimestamp() });
   },
 
   async recomputeForProducts(productIds: string[]) {

@@ -1,10 +1,11 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { BrandLockup } from "../components/InteractiveLogo";
 import { GlobalSearch } from "../components/GlobalSearch";
 import { Icon, IconName } from "../components/Icon";
 import { NotificationsBell } from "../components/NotificationsBell";
 import { ThemeToggle } from "../components/ThemeToggle";
+import { TrialBanner } from "../components/TrialBanner";
 import { useAuth } from "../hooks/useAuth";
 import { AuthService } from "../services/AuthService";
 import { ModuleKey, ROLE_LABELS } from "../types";
@@ -16,6 +17,8 @@ interface NavItem {
   group: string;
   moduleKey?: ModuleKey;
   adminOnly?: boolean;
+  /** Só aparece nos nichos que usam esse recurso. */
+  feature?: "measures";
 }
 
 const NAV_ITEMS: NavItem[] = [
@@ -30,7 +33,7 @@ const NAV_ITEMS: NavItem[] = [
   { to: "/relatorios", label: "Relatórios", icon: "chart", group: "Dinheiro", moduleKey: "reports" },
   { to: "/notas-fiscais", label: "Notas Fiscais", icon: "receipt", group: "Dinheiro", moduleKey: "invoices" },
   { to: "/lista-separacao", label: "Lista de separação", icon: "clipboard", group: "Ferramentas" },
-  { to: "/ajuda-medidas", label: "Ajuda com medidas", icon: "ruler", group: "Ferramentas" },
+  { to: "/ajuda-medidas", label: "Ajuda com medidas", icon: "ruler", group: "Ferramentas", feature: "measures" },
   { to: "/configuracoes", label: "Configurações", icon: "settings", group: "Sistema", moduleKey: "settings" },
   { to: "/banco-de-dados", label: "Banco de dados", icon: "database", group: "Sistema", adminOnly: true },
   { to: "/logs", label: "Logs", icon: "fileText", group: "Sistema", adminOnly: true },
@@ -43,13 +46,19 @@ const NAV_ITEMS: NavItem[] = [
 // disputar espaço com o conteúdo justamente na orientação que mais dava
 // problema.
 export function MainLayout() {
-  const { user, can, isAdmin } = useAuth();
+  const { user, can, isAdmin, tenant, niche } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
+  // A aba do navegador mostra o nome do painel (que a empresa pode trocar).
+  useEffect(() => {
+    if (tenant) document.title = `${tenant.panelName} | Sistema de Locação`;
+  }, [tenant?.panelName]);
+
   const visibleNavItems = NAV_ITEMS.filter((item) => {
+    if (item.feature && !niche.features[item.feature]) return false;
     if (item.adminOnly) return isAdmin;
     if (item.moduleKey) return can(item.moduleKey, "view");
     return true;
@@ -96,7 +105,18 @@ export function MainLayout() {
         {/* Faixa escura de marca: o logotipo é prata sobre preto, então o topo
             do menu fica escuro nos dois temas. Clique na logo para ver o brilho. */}
         <div className="brand-strip relative z-10 flex items-center px-4 h-16 shrink-0">
-          <BrandLockup markHeight={26} wordmarkWidth={124} wordmarkClassName={collapsed ? "lg:hidden" : ""} />
+          {tenant && !tenant.legacy ? (
+            <div className="flex items-center gap-3 min-w-0">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-steel text-sm font-extrabold text-white">
+                {(tenant.panelName || "?").trim().charAt(0).toUpperCase()}
+              </span>
+              <span className={`truncate text-sm font-bold text-white ${collapsed ? "lg:hidden" : ""}`} title={tenant.panelName}>
+                {tenant.panelName}
+              </span>
+            </div>
+          ) : (
+            <BrandLockup markHeight={26} wordmarkWidth={124} wordmarkClassName={collapsed ? "lg:hidden" : ""} />
+          )}
         </div>
 
         <nav className="flex-1 py-3 px-2 overflow-y-auto overscroll-contain">
@@ -186,6 +206,7 @@ export function MainLayout() {
         <main className="flex-1 p-3 md:p-6 min-w-0">
           {/* key = rota: a cada troca de página o conteúdo entra com um fade suave */}
           <div key={location.pathname} className="page-enter">
+            <TrialBanner />
             <Outlet />
           </div>
         </main>

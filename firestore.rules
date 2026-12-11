@@ -103,5 +103,147 @@ service cloud.firestore {
 
     // Controle de nota fiscal — coleção própria, separada do pedido.
     match /invoices/{id} { allow read, write: if isSignedIn(); }
+
+    // =====================================================================
+    // PAINÉIS DE EMPRESAS (teste grátis / multi-empresa)
+    // ---------------------------------------------------------------------
+    // Cada empresa tem o seu espaço em  tenants/{codigo}/...  e só quem tem
+    // perfil ATIVO dentro daquele painel (tenants/{codigo}/users/{uid})
+    // consegue ler ou gravar ali. Um painel nunca enxerga o outro.
+    // As regras acima (raiz do banco) continuam valendo só para o painel
+    // original RIKVEN.
+    // =====================================================================
+
+    function tenantPath(tid) {
+      return /databases/$(database)/documents/tenants/$(tid);
+    }
+    function tenantUserPath(tid) {
+      return /databases/$(database)/documents/tenants/$(tid)/users/$(request.auth.uid);
+    }
+    // Perfil ativo dentro do painel.
+    function tMember(tid) {
+      return isSignedIn() && exists(tenantUserPath(tid)) && get(tenantUserPath(tid)).data.active == true;
+    }
+    function tAdmin(tid) {
+      return tMember(tid) && get(tenantUserPath(tid)).data.role == 'admin';
+    }
+    function tManagerOrAdmin(tid) {
+      return tMember(tid) && (get(tenantUserPath(tid)).data.role == 'admin' || get(tenantUserPath(tid)).data.role == 'manager');
+    }
+    // Primeiro lote de gravação da empresa nova: o painel ainda não existe e
+    // está sendo criado, no mesmo lote, por quem será o dono.
+    function bootstrapping(tid) {
+      return isSignedIn()
+        && !exists(tenantPath(tid))
+        && getAfter(tenantPath(tid)).data.ownerUid == request.auth.uid;
+    }
+
+    // Dados públicos do painel (nome, nicho, fim do teste). Ler UM painel é
+    // permitido para a tela de criação conferir se o código está livre e para
+    // o login; listar todos os painéis NÃO é permitido.
+    match /tenants/{tid} {
+      allow get: if true;
+      allow create: if isSignedIn()
+        && tid.matches('^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$')
+        && tid != 'rikven'
+        && request.resource.data.keys().hasOnly(['panelName', 'niche', 'ownerUid', 'plan', 'trialEndsAt', 'createdAt'])
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.plan == 'trial'
+        && request.resource.data.panelName is string
+        && request.resource.data.panelName.size() > 0
+        && request.resource.data.panelName.size() <= 60
+        && request.resource.data.trialEndsAt <= request.time + duration.value(15, 'd');
+      // O administrador só muda nome e cor (não mexe em plano, dono nem teste).
+      allow update: if tAdmin(tid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['panelName', 'accent', 'updatedAt'])
+        && request.resource.data.panelName is string
+        && request.resource.data.panelName.size() > 0
+        && request.resource.data.panelName.size() <= 60;
+      allow delete: if false;
+
+      match /users/{uid} {
+        allow read: if tMember(tid);
+        allow create: if (bootstrapping(tid) && request.auth.uid == uid && request.resource.data.role == 'admin')
+          || tAdmin(tid);
+        allow update, delete: if tAdmin(tid);
+      }
+
+      match /orders/{id} {
+        allow read, create: if tMember(tid);
+        allow update: if tMember(tid) && (request.resource.data.status != 'cancelado' || tManagerOrAdmin(tid));
+        allow delete: if tAdmin(tid);
+      }
+      match /clients/{id} { allow read, write: if tMember(tid); }
+      match /products/{id} { allow read, write: if tMember(tid); }
+      match /employees/{id} {
+        allow read: if tMember(tid);
+        allow write: if tAdmin(tid);
+      }
+
+      match /companySettings/{id} {
+        allow read: if tMember(tid);
+        allow write: if tAdmin(tid);
+        allow create: if bootstrapping(tid);
+      }
+      // Contador sequencial dos pedidos: qualquer usuário do painel incrementa.
+      match /companySettings/counters {
+        allow read, write: if tMember(tid);
+      }
+      match /contractSettings/{id} {
+        allow read: if tMember(tid);
+        allow write: if tAdmin(tid);
+      }
+      match /withdrawalSettings/{id} {
+        allow read: if tMember(tid);
+        allow write: if tAdmin(tid);
+      }
+
+      match /logs/{id} {
+        allow read: if tMember(tid);
+        allow create: if tMember(tid);
+        allow update, delete: if false;
+      }
+
+      match /payments/{id} {
+        allow read, create, update: if tMember(tid);
+        allow delete: if tManagerOrAdmin(tid);
+      }
+      match /expenses/{id} { allow read, write: if tMember(tid); }
+      match /cashFlow/{id} {
+        allow read, create, update: if tMember(tid);
+        allow delete: if tAdmin(tid);
+      }
+      match /reports/{id} { allow read, write: if tMember(tid); }
+      match /notifications/{id} { allow read, write: if tMember(tid); }
+      match /productHistory/{id} { allow read, write: if tMember(tid); }
+      match /customerCredits/{id} { allow read, write: if tMember(tid); }
+      match /calendarEvents/{id} { allow read, write: if tMember(tid); }
+      match /invoices/{id} { allow read, write: if tMember(tid); }
+    }
+
+    // Liga cada usuário ao seu painel. Cada pessoa só lê o PRÓPRIO registro.
+    match /userIndex/{uid} {
+      allow get: if isSignedIn() && request.auth.uid == uid;
+      allow create: if isSignedIn()
+        && request.resource.data.keys().hasOnly(['tenantId'])
+        && request.resource.data.tenantId is string
+        && ((request.auth.uid == uid && bootstrapping(request.resource.data.tenantId))
+            || tAdmin(request.resource.data.tenantId));
+      allow update, delete: if false;
+    }
+
+    // Índice usado SÓ para o login achar o e-mail de um usuário do painel
+    // (chave = codigo-da-empresa__usuario). Só dá para ler um registro
+    // sabendo a chave inteira; listar é bloqueado.
+    match /loginLookup/{key} {
+      allow get: if true;
+      allow create: if isSignedIn()
+        && request.resource.data.keys().hasOnly(['tenantId', 'uid', 'email'])
+        && request.resource.data.tenantId is string
+        && key.matches('^' + request.resource.data.tenantId + '__.+')
+        && ((request.auth.uid == request.resource.data.uid && bootstrapping(request.resource.data.tenantId))
+            || tAdmin(request.resource.data.tenantId));
+      allow update, delete: if isSignedIn() && tAdmin(resource.data.tenantId);
+    }
   }
 }

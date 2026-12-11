@@ -35,7 +35,9 @@ export function OrderForm({
   onCancel: () => void;
 }) {
   const isEdit = Boolean(existingOrder);
-  const { user } = useAuth();
+  const { user, niche } = useAuth();
+  // Medidas e prova só existem nos nichos que usam esses recursos (ex.: trajes).
+  const specFor: typeof measureSpecFor = (product, item) => (niche.features.measures ? measureSpecFor(product, item) : null);
   const [clients, setClients] = useState<Client[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
 
@@ -134,7 +136,7 @@ export function OrderForm({
         const qty = it.quantity || 1;
         // Medidas: só vão no pedido as que se aplicam à peça (e só as respostas que fazem sentido).
         const product = products.find((p) => p.id === it.productId);
-        const spec = measureSpecFor(product, it);
+        const spec = specFor(product, it);
         const measureFields: Partial<OrderItem> = spec
           ? { measureKind: spec.kind, measures: Array.from({ length: qty }, (_, u) => cleanMeasures(spec, it.measures?.[u] || {})) }
           : !product && it.measureKind
@@ -156,7 +158,7 @@ export function OrderForm({
   );
   // Peças que pedem medidas (uma entrada por linha do pedido; null = não pede).
   const specs: (MeasureSpec | null)[] = useMemo(
-    () => items.map((it) => measureSpecFor(products.find((p) => p.id === it.productId), it)),
+    () => items.map((it) => specFor(products.find((p) => p.id === it.productId), it)),
     [items, products]
   );
   const hasMeasures = specs.some(Boolean);
@@ -363,7 +365,7 @@ export function OrderForm({
     // Datas obrigatórias (horários são opcionais).
     const missingDates: string[] = [];
     if (!eventDate) missingDates.push("data do evento");
-    if (!fittingDate) missingDates.push("data da prova");
+    if (niche.features.fittings && !fittingDate) missingDates.push("data da prova");
     if (!pickupDate) missingDates.push("data da retirada");
     if (type === "locacao" && !returnDate) missingDates.push("data da devolução");
     if (missingDates.length > 0) {
@@ -607,12 +609,13 @@ export function OrderForm({
   const isSale = type === "venda";
 
   // Etapas da linha do tempo, na ordem lógica. Só prova, retirada e devolução têm horário.
-  const dateSteps: { key: OrderDateKey; hint: string; required: boolean; time?: [string, (v: string) => void] }[] = [
+  const allDateSteps: { key: OrderDateKey; hint: string; required: boolean; time?: [string, (v: string) => void] }[] = [
     { key: "fittingDate", hint: "Cliente prova as peças", required: true, time: [fittingTime, setFittingTime] },
     { key: "pickupDate", hint: "Cliente leva as peças", required: true, time: [pickupTime, setPickupTime] },
     { key: "eventDate", hint: "Dia da festa ou cerimônia", required: true },
     { key: "returnDate", hint: isSale ? "Não se aplica à venda" : "Peças voltam para a loja", required: !isSale, time: [returnTime, setReturnTime] },
   ];
+  const dateSteps = allDateSteps.filter((st) => st.key !== "fittingDate" || niche.features.fittings);
   const filledDateKeys = ORDER_DATE_SEQUENCE.filter((k) => Boolean(dateValueOf[k]));
   const calendarStartMonth = eventDate || pickupDate || fittingDate || returnDate || undefined;
   const markersFor = (key: OrderDateKey): DateMarker[] =>
@@ -691,7 +694,7 @@ export function OrderForm({
         <div className="mt-4 pt-4 border-t border-ink-600/70 space-y-3">
           <p className="text-sm font-semibold text-mist-100">Categoria do cliente *</p>
           <div className="flex flex-wrap gap-2">
-            {(Object.entries(CLIENT_CATEGORY_LABELS) as [ClientCategory, string][]).map(([value, label]) => (
+            {niche.clientCategories.map(({ id: value, label }) => (
               <label
                 key={value}
                 className={`flex items-center gap-2 px-3 py-1.5 rounded-full border text-sm normal-case font-medium cursor-pointer transition-colors mb-0 ${

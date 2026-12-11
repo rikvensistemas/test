@@ -1,10 +1,13 @@
 import React, { useEffect } from "react";
-import { HashRouter, Routes, Route } from "react-router-dom";
+import { HashRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
+import { useAuth } from "./hooks/useAuth";
 import { AuthProvider } from "./contexts/AuthContext";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import { MainLayout } from "./layouts/MainLayout";
 import Login from "./pages/Login";
+import Landing from "./pages/Landing/Landing";
+import Signup from "./pages/Signup/Signup";
 import Dashboard from "./pages/Dashboard/Dashboard";
 import ClientsList from "./pages/Clients/ClientsList";
 import ProductsList from "./pages/Products/ProductsList";
@@ -20,6 +23,24 @@ import PickingList from "./pages/PickingList/PickingList";
 import LogsPage from "./pages/Logs/LogsPage";
 import MeasureGuidePage from "./pages/MeasureGuide/MeasureGuidePage";
 import DatabasePage from "./pages/Database/DatabasePage";
+
+/** A raiz do site: visitante vê a página inicial; quem está logado entra no painel. */
+function RootGate() {
+  const { isAuthenticated, loading } = useAuth();
+  const { pathname } = useLocation();
+
+  if (loading) {
+    return <div className="h-screen flex items-center justify-center bg-ink-900 text-mist-500">Carregando...</div>;
+  }
+  if (!isAuthenticated) {
+    return pathname === "/" ? <Landing /> : <Navigate to="/login" replace />;
+  }
+  return (
+    <ProtectedRoute>
+      <MainLayout />
+    </ProtectedRoute>
+  );
+}
 
 export default function App() {
   // Em qualquer campo numérico do sistema, selecionar o conteúdo ao focar —
@@ -43,15 +64,11 @@ export default function App() {
       <HashRouter>
         <Routes>
           <Route path="/login" element={<Login />} />
+          <Route path="/inicio" element={<Landing />} />
+          <Route path="/criar-painel" element={<Signup />} />
+          <Route path="/teste-gratis" element={<Navigate to="/criar-painel" replace />} />
 
-          <Route
-            path="/"
-            element={
-              <ProtectedRoute>
-                <MainLayout />
-              </ProtectedRoute>
-            }
-          >
+          <Route path="/" element={<RootGate />}>
             <Route index element={<Dashboard />} />
             <Route
               path="clientes"

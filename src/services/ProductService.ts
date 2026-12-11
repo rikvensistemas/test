@@ -14,9 +14,10 @@ import {
   where,
 } from "firebase/firestore";
 import { db } from "../firebase/firebaseConfig";
+import { tcol, tdoc } from "../firebase/tenant";
 import { Product, ProductStatus } from "../types";
 
-const productsCol = collection(db, "products");
+const productsCol = () => tcol("products");
 
 /** Recalcula o status "resumo" do produto a partir das quantidades. */
 export function computeStatus(p: Partial<Product>): ProductStatus {
@@ -32,14 +33,14 @@ export function computeStatus(p: Partial<Product>): ProductStatus {
 
 export const ProductService = {
   subscribeAll(callback: (products: Product[]) => void) {
-    const q = query(productsCol, orderBy("name", "asc"));
+    const q = query(productsCol(), orderBy("name", "asc"));
     return onSnapshot(q, (snap) => {
       callback(snap.docs.map((d) => ({ id: d.id, ...(d.data() as any) })) as Product[]);
     });
   },
 
   async getById(id: string): Promise<Product | null> {
-    const snap = await getDoc(doc(db, "products", id));
+    const snap = await getDoc(tdoc("products", id));
     if (!snap.exists()) return null;
     return { id: snap.id, ...(snap.data() as any) } as Product;
   },
@@ -58,7 +59,7 @@ export const ProductService = {
       unavailableQuantity: data.unavailableQuantity ?? 0,
     };
     const status = computeStatus(payload);
-    const ref = await addDoc(productsCol, {
+    const ref = await addDoc(productsCol(), {
       ...payload,
       status,
       createdAt: serverTimestamp(),
@@ -71,7 +72,7 @@ export const ProductService = {
     const current = await this.getById(id);
     const merged = { ...current, ...data } as Product;
     const status = computeStatus(merged);
-    await updateDoc(doc(db, "products", id), {
+    await updateDoc(tdoc("products", id), {
       ...data,
       ...(data.name !== undefined ? { name: normalizeName(data.name, { allowDigits: true }) } : {}),
       status,
@@ -82,13 +83,13 @@ export const ProductService = {
   async remove(id: string) {
     // Não deixa excluir um produto que ainda está em pedido em andamento.
     const snap = await getDocs(
-      query(collection(db, "orders"), where("status", "in", ["orcamento", "confirmado", "em_prova", "ajuste_andamento", "pronto_retirada", "retirado"]))
+      query(tcol("orders"), where("status", "in", ["orcamento", "confirmado", "em_prova", "ajuste_andamento", "pronto_retirada", "retirado"]))
     );
     const inUse = snap.docs.some((d) => ((d.data() as any).items || []).some((i: any) => i.productId === id));
     if (inUse) {
       throw new Error("Este produto está em um pedido em andamento e não pode ser excluído agora.");
     }
-    await deleteDoc(doc(db, "products", id));
+    await deleteDoc(tdoc("products", id));
   },
 
   /** Move `qty` unidades de uma quantidade para outra (ex.: disponível -> em prova). */
