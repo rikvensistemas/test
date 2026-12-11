@@ -80,7 +80,19 @@ function writeLockout(username: string, state: LockoutState) {
   );
 }
 
+/** Guarda, na aba, o painel que o dono da plataforma abriu pela central. */
+export const SUPPORT_KEY = "ds_support_tenant";
+
 export const AuthService = {
+  /** Esta conta é dona da plataforma? (só dá para ler o próprio registro) */
+  async isPlatformAdmin(uid: string): Promise<boolean> {
+    try {
+      return (await getDoc(doc(db, "platformAdmins", uid))).exists();
+    } catch {
+      return false;
+    }
+  },
+
   /** Permite login digitando apenas o "usuário" (nome de usuário). Internamente
    *  buscamos no Firestore qual e-mail está vinculado a esse login. */
   async findEmailByUsername(username: string): Promise<string | null> {
@@ -127,6 +139,7 @@ export const AuthService = {
       plan: d.plan === "active" ? "active" : "trial",
       trialEndsAt: ends && typeof ends.toDate === "function" ? ends.toDate() : null,
       legacy: false,
+      suspended: d.suspended === true,
     };
   },
 
@@ -172,6 +185,12 @@ export const AuthService = {
 
   async login(username: string, password: string, companyCode?: string) {
     const tenantCode = this.selectTenant(companyCode);
+    if (tenantCode !== LEGACY_TENANT_ID) {
+      const tSnap = await getDoc(doc(db, "tenants", tenantCode));
+      if (tSnap.exists() && (tSnap.data() as any).suspended === true) {
+        throw new Error("Este painel está desativado. Fale com o suporte da RIKVEN.");
+      }
+    }
     const lock = this.isLockedOut(username);
     if (lock.locked) {
       throw new Error(

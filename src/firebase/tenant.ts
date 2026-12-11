@@ -39,6 +39,8 @@ export interface TenantMeta {
   plan: "legacy" | "trial" | "active";
   trialEndsAt?: Date | null;
   legacy: boolean;
+  /** Painel desativado pela central: ninguém da empresa consegue entrar. */
+  suspended?: boolean;
 }
 
 export const LEGACY_TENANT_META: TenantMeta = {

@@ -46,7 +46,7 @@ export const TenantService = {
    * administrador e período de teste. Usa a sessão secundária do Firebase para
    * não depender de ninguém estar logado, e no fim já entra no painel.
    */
-  async createPanel(input: NewPanelInput) {
+  async createPanel(input: NewPanelInput, opts: { login?: boolean } = {}) {
     const code = input.code.trim().toLowerCase();
     const username = input.username.trim();
     const codeError = validateCode(code);
@@ -119,6 +119,8 @@ export const TenantService = {
     }
 
     await signOut(secAuth);
+    // Criado pela central: não entra no painel, só devolve o código.
+    if (opts.login === false) return { code };
     // Entra no painel recém-criado, já como administrador.
     await AuthService.login(username, input.password, code);
     return { code };
