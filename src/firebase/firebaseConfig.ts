@@ -4,7 +4,7 @@ import { initializeFirestore } from "firebase/firestore";
 
 // Configuração do projeto Rikven Sistemas (Firebase: rikven-b2083)
 const firebaseConfig = {
-  apiKey: "AIzaSyArWKQbvydxGuT08RbM2Vt6WZydil95rI",
+  apiKey: "AIzaSyArWKQbvydxGuT08ORbM2Vt6WZydil95rI",
   authDomain: "rikven-b2083.firebaseapp.com",
   projectId: "rikven-b2083",
   storageBucket: "rikven-b2083.firebasestorage.app",
