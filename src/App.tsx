@@ -23,6 +23,8 @@ import PickingList from "./pages/PickingList/PickingList";
 import LogsPage from "./pages/Logs/LogsPage";
 import MeasureGuidePage from "./pages/MeasureGuide/MeasureGuidePage";
 import DatabasePage from "./pages/Database/DatabasePage";
+import Central from "./pages/Central/Central";
+import { SUPPORT_KEY } from "./services/AuthService";
 
 /** A raiz do site: visitante vê a página inicial; quem está logado entra no painel. */
 function RootGate() {
@@ -35,10 +37,28 @@ function RootGate() {
   if (!isAuthenticated) {
     return pathname === "/" ? <Landing /> : <Navigate to="/login" replace />;
   }
+  const supportId = sessionStorage.getItem(SUPPORT_KEY);
   return (
-    <ProtectedRoute>
-      <MainLayout />
-    </ProtectedRoute>
+    <>
+      {supportId && (
+        <div className="fixed bottom-4 left-1/2 z-[9999] flex -translate-x-1/2 items-center gap-3 rounded-full bg-black/90 px-4 py-2 text-xs font-semibold text-white shadow-lg">
+          Modo suporte · painel “{supportId}”
+          <button
+            className="rounded-full bg-white/15 px-3 py-1 hover:bg-white/25"
+            onClick={() => {
+              sessionStorage.removeItem(SUPPORT_KEY);
+              window.location.hash = "#/central";
+              window.location.reload();
+            }}
+          >
+            Voltar à central
+          </button>
+        </div>
+      )}
+      <ProtectedRoute>
+        <MainLayout />
+      </ProtectedRoute>
+    </>
   );
 }
 
@@ -66,6 +86,7 @@ export default function App() {
           <Route path="/login" element={<Login />} />
           <Route path="/inicio" element={<Landing />} />
           <Route path="/criar-painel" element={<Signup />} />
+          <Route path="/central" element={<Central />} />
           <Route path="/teste-gratis" element={<Navigate to="/criar-painel" replace />} />
 
           <Route path="/" element={<RootGate />}>

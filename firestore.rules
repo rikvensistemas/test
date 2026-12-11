@@ -120,15 +120,23 @@ service cloud.firestore {
     function tenantUserPath(tid) {
       return /databases/$(database)/documents/tenants/$(tid)/users/$(request.auth.uid);
     }
-    // Perfil ativo dentro do painel.
+    // Dono da plataforma (central de painéis): o documento platformAdmins/{uid}
+    // só pode ser criado à mão no Console do Firebase (ninguém grava ali pelo app).
+    function isPlatformAdmin() {
+      return isSignedIn() && exists(/databases/$(database)/documents/platformAdmins/$(request.auth.uid));
+    }
+    // Perfil ativo dentro do painel (e painel não desativado). O dono da
+    // plataforma entra em qualquer painel.
     function tMember(tid) {
-      return isSignedIn() && exists(tenantUserPath(tid)) && get(tenantUserPath(tid)).data.active == true;
+      return isPlatformAdmin()
+        || (isSignedIn() && exists(tenantUserPath(tid)) && get(tenantUserPath(tid)).data.active == true
+            && get(tenantPath(tid)).data.get('suspended', false) != true);
     }
     function tAdmin(tid) {
-      return tMember(tid) && get(tenantUserPath(tid)).data.role == 'admin';
+      return isPlatformAdmin() || (tMember(tid) && get(tenantUserPath(tid)).data.role == 'admin');
     }
     function tManagerOrAdmin(tid) {
-      return tMember(tid) && (get(tenantUserPath(tid)).data.role == 'admin' || get(tenantUserPath(tid)).data.role == 'manager');
+      return isPlatformAdmin() || (tMember(tid) && (get(tenantUserPath(tid)).data.role == 'admin' || get(tenantUserPath(tid)).data.role == 'manager'));
     }
     // Primeiro lote de gravação da empresa nova: o painel ainda não existe e
     // está sendo criado, no mesmo lote, por quem será o dono.
@@ -143,6 +151,7 @@ service cloud.firestore {
     // o login; listar todos os painéis NÃO é permitido.
     match /tenants/{tid} {
       allow get: if true;
+      allow list: if isPlatformAdmin();
       allow create: if isSignedIn()
         && tid.matches('^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$')
         && tid != 'rikven'
@@ -159,7 +168,14 @@ service cloud.firestore {
         && request.resource.data.panelName is string
         && request.resource.data.panelName.size() > 0
         && request.resource.data.panelName.size() <= 60;
-      allow delete: if false;
+      // Central: o dono da plataforma muda plano, teste, ativa/desativa e exclui.
+      allow update: if isPlatformAdmin();
+      allow delete: if isPlatformAdmin();
+
+      // Central: acesso total ao conteúdo de qualquer painel (inclui apagar logs).
+      match /{document=**} {
+        allow read, write: if isPlatformAdmin();
+      }
 
       match /users/{uid} {
         allow read: if tMember(tid);
@@ -229,7 +245,14 @@ service cloud.firestore {
         && request.resource.data.tenantId is string
         && ((request.auth.uid == uid && bootstrapping(request.resource.data.tenantId))
             || tAdmin(request.resource.data.tenantId));
-      allow update, delete: if false;
+      allow update: if false;
+      allow delete: if isPlatformAdmin();
+    }
+
+    // Quem é dono da plataforma: cada um só consegue ler o PRÓPRIO registro.
+    // Ninguém grava aqui pelo app — o documento é criado no Console do Firebase.
+    match /platformAdmins/{uid} {
+      allow get: if isSignedIn() && request.auth.uid == uid;
     }
 
     // Índice usado SÓ para o login achar o e-mail de um usuário do painel

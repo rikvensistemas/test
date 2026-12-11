@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { User as FirebaseUser } from "firebase/auth";
-import { AuthService } from "../services/AuthService";
+import { AuthService, SUPPORT_KEY } from "../services/AuthService";
+import { emptyPermissions } from "../services/EmployeeService";
 import { AppUser } from "../types";
 import { TenantMeta, setCurrentTenant } from "../firebase/tenant";
 import { applyAccent } from "../utils/accent";
@@ -40,7 +41,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   async function loadProfile(uid: string) {
+    // Modo suporte: o dono da plataforma abriu um painel pela central
+    // (/#/central) e entra nele como administrador, sem senha da empresa.
+    const supportId = sessionStorage.getItem(SUPPORT_KEY);
+    if (supportId && (await AuthService.isPlatformAdmin(uid))) {
+      applyTenant(await AuthService.loadTenantMeta(supportId));
+      setProfile({
+        id: uid,
+        loginUsername: "suporte",
+        email: "",
+        name: "Suporte RIKVEN",
+        role: "admin",
+        active: true,
+        permissions: emptyPermissions(),
+      });
+      return;
+    }
     const meta = await AuthService.resolveTenant(uid);
+    if (meta.suspended) {
+      // Painel desativado pela central: derruba a sessão.
+      await AuthService.logout();
+      setProfile(null);
+      applyTenant(null);
+      return;
+    }
     applyTenant(meta);
     const p = await AuthService.getProfile(uid);
     // Se a conta foi desativada (mesmo com a sessão ainda válida no navegador,
