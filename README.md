@@ -117,7 +117,7 @@ As páginas nunca acessam o Firestore diretamente: tudo passa por `services/`.
 
 ---
 
-## Sistemas disponíveis (locação, clínica e oficina)
+## Sistemas disponíveis (locação, clínica, oficina e loja)
 
 Ao criar o painel, a empresa escolhe o sistema (`segment` no documento `tenants/{codigo}`):
 
@@ -125,7 +125,8 @@ Ao criar o painel, a empresa escolhe o sistema (`segment` no documento `tenants/
 |---|---|
 | `locacao` (padrão; painéis antigos) | Pedidos, estoque, agenda, caixa, relatórios, notas fiscais |
 | `clinica` | Agenda de consultas, pacientes + prontuário, procedimentos, profissionais, faturamento |
-| `oficina` | Ordens de serviço, veículos, clientes, peças (estoque com baixa automática), serviços, mecânicos, faturamento |
+| `oficina` (prestação de serviço) | Ordens de serviço, veículos, clientes, peças (estoque com baixa automática), serviços, mecânicos, faturamento |
+| `loja` | Vendas no balcão (PDV com carrinho, pagamento misto, fiado, recibo), produtos com estoque, clientes, faturamento |
 
 - Configuração dos sistemas: `src/utils/segments.ts`
 - Menu por sistema: `NAV_ITEMS` em `src/layouts/MainLayout.tsx` (campo `segments`)
@@ -136,3 +137,11 @@ Ao criar o painel, a empresa escolhe o sistema (`segment` no documento `tenants/
 **Importante ao publicar:** publique o `firestore.rules` atualizado (novo campo `segment` e coleções
 `patients`, `appointments`, `medicalRecords`, `vehicles`, `parts`, `serviceOrders`, `staff`, `services`).
 Sem isso, criar painéis e usar as telas novas será negado pelo Firestore.
+
+### Tema visual por sistema
+- Cores: `index.css`, blocos `[data-segment="..."]` (claro) e `html.dark [data-segment="..."]` (escuro).
+  O app põe `data-segment` no `<html>`; a página inicial e o cadastro usam o atributo em blocos isolados.
+- Figuras decorativas: `src/components/SegmentArt.tsx` (`ART_GLYPHS` define as figuras de cada sistema).
+- Para criar um sistema novo: acrescente o id em `utils/segments.ts`, um bloco de cores no `index.css`,
+  as figuras em `ART_GLYPHS`, o conteúdo em `landingContent.ts`, o menu (`NAV_ITEMS`) e as rotas (`App.tsx`).
+- A "cor de destaque" escolhida em Configurações continua valendo por cima da cor do sistema.

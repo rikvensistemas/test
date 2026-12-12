@@ -1,5 +1,7 @@
 import React from "react";
 import { Icon, IconName } from "./Icon";
+import { SegmentArtCluster } from "./SegmentArt";
+import { useAuth } from "../hooks/useAuth";
 
 /** Título de página padronizado: ícone, título, subtítulo e (opcional) ações à direita. */
 export function PageHeader({
@@ -13,8 +15,11 @@ export function PageHeader({
   icon?: IconName;
   children?: React.ReactNode;
 }) {
+  const { segment } = useAuth();
   return (
-    <div className="flex flex-wrap items-end justify-between gap-4">
+    <div className="relative flex flex-wrap items-end justify-between gap-4">
+      {/* figuras do sistema no canto do título (só em telas largas, atrás das ações) */}
+      <SegmentArtCluster segment={segment.id} className="absolute right-0 -top-1 hidden xl:flex" />
       <div className="flex items-center gap-3.5 min-w-0">
         {icon && (
           <span className="hidden sm:flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-steel/10 text-steel ring-1 ring-steel/20">
@@ -26,7 +31,7 @@ export function PageHeader({
           {subtitle && <p className="text-sm text-mist-500 mt-0.5">{subtitle}</p>}
         </div>
       </div>
-      {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
+      {children && <div className="relative flex flex-wrap items-center gap-2">{children}</div>}
     </div>
   );
 }

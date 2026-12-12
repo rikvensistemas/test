@@ -6,8 +6,9 @@ import { EmptyState, Field, Notice, Pill, SearchField, phoneOrDash } from "../..
 import { useAuth } from "../../hooks/useAuth";
 import { ClientService } from "../../services/ClientService";
 import { ServiceOrderService } from "../../services/ServiceOrderService";
+import { SaleService } from "../../services/SaleService";
 import { VehicleService, formatPlate } from "../../services/VehicleService";
-import { Client, ServiceOrder, SERVICE_ORDER_STATUS_LABELS, Vehicle } from "../../types";
+import { Client, Sale, ServiceOrder, SERVICE_ORDER_STATUS_LABELS, Vehicle } from "../../types";
 import { dateBR } from "../../utils/dates";
 import { brl } from "../../utils/segmentPayments";
 import { SERVICE_ORDER_TONE } from "../../utils/statusTones";
@@ -16,10 +17,11 @@ import { useNavigate } from "react-router-dom";
 type Form = { fullName: string; cpf: string; phone: string; whatsapp: string; email: string; city: string; neighborhood: string; address: string; notes: string };
 const EMPTY: Form = { fullName: "", cpf: "", phone: "", whatsapp: "", email: "", city: "", neighborhood: "", address: "", notes: "" };
 
-/** Clientes da oficina: cadastro enxuto + histórico de veículos e ordens de serviço. */
+/** Clientes da oficina e da loja: cadastro enxuto + histórico (veículos e OS na oficina; compras na loja). */
 export default function CustomersList() {
   const navigate = useNavigate();
-  const { can } = useAuth();
+  const { can, segment } = useAuth();
+  const isStore = segment.id === "loja";
   const [params, setParams] = useSearchParams();
   const [clients, setClients] = useState<Client[]>([]);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
@@ -30,15 +32,19 @@ export default function CustomersList() {
   const [toDelete, setToDelete] = useState<Client | null>(null);
   const [historyOf, setHistoryOf] = useState<Client | null>(null);
   const [history, setHistory] = useState<ServiceOrder[]>([]);
+  const [purchases, setPurchases] = useState<Sale[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => ClientService.subscribeAll(setClients), []);
-  useEffect(() => VehicleService.subscribeAll(setVehicles), []);
+  useEffect(() => {
+    if (!isStore) return VehicleService.subscribeAll(setVehicles);
+  }, [isStore]);
   useEffect(() => {
     if (!historyOf) return;
+    if (isStore) return SaleService.subscribeByClient(historyOf.id, setPurchases);
     return ServiceOrderService.subscribeBy("clientId", historyOf.id, setHistory);
-  }, [historyOf]);
+  }, [historyOf, isStore]);
 
   useEffect(() => {
     const q = params.get("buscar");
@@ -104,7 +110,7 @@ export default function CustomersList() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Clientes" subtitle="Quem traz os veículos para a oficina." icon="users">
+      <PageHeader title="Clientes" subtitle={isStore ? "Quem compra na loja, inclusive no fiado." : "Quem traz os veículos para a oficina."} icon="users">
         {can("clients", "create") && (
           <button className="btn-primary" onClick={openCreate}>
             <span aria-hidden="true">+</span> Novo cliente
@@ -122,13 +128,13 @@ export default function CustomersList() {
           <EmptyState
             icon="users"
             title={clients.length === 0 ? "Nenhum cliente cadastrado" : "Nenhum cliente encontrado"}
-            text={clients.length === 0 ? "Cadastre o primeiro cliente e depois os veículos dele." : "Tente outro termo de busca."}
+            text={clients.length === 0 ? (isStore ? "Cadastre clientes para registrar compras e vendas fiado." : "Cadastre o primeiro cliente e depois os veículos dele.") : "Tente outro termo de busca."}
             action={clients.length === 0 && can("clients", "create") ? <button className="btn-primary" onClick={openCreate}>Cadastrar cliente</button> : undefined}
           />
         ) : (
           <table className="table-shell">
             <thead>
-              <tr><th>Cliente</th><th>Telefone</th><th>Veículos</th><th></th></tr>
+              <tr><th>Cliente</th><th>Telefone</th>{!isStore && <th>Veículos</th>}<th></th></tr>
             </thead>
             <tbody>
               {filtered.map((c) => {
@@ -140,11 +146,11 @@ export default function CustomersList() {
                       {c.city && <p className="text-xs text-mist-500">{c.city}</p>}
                     </td>
                     <td>{phoneOrDash(c.phone)}</td>
-                    <td>
+                    {!isStore && <td>
                       {vs.length === 0 ? <span className="text-mist-700">—</span> : (
                         <span className="flex flex-wrap gap-1">{vs.slice(0, 3).map((v) => <Pill key={v.id}>{formatPlate(v.plate)}</Pill>)}{vs.length > 3 && <Pill>+{vs.length - 3}</Pill>}</span>
                       )}
-                    </td>
+                    </td>}
                     <td className="flex justify-end gap-2">
                       <button className="btn-secondary !px-2.5 !py-1 text-xs" onClick={() => setHistoryOf(c)}>Histórico</button>
                       {can("clients", "edit") && <button className="btn-ghost !px-2 !py-1 text-xs" onClick={() => openEdit(c)}>Editar</button>}
@@ -180,7 +186,31 @@ export default function CustomersList() {
       </Modal>
 
       <Modal open={Boolean(historyOf)} onClose={() => setHistoryOf(null)} title={historyOf?.fullName || ""} wide>
-        {historyOf && (
+        {historyOf && isStore && (
+          <div>
+            <div className="mb-2 flex items-center justify-between">
+              <h3 className="font-display text-lg">Compras</h3>
+              {can("sales", "create") && <button className="btn-primary !py-1 text-xs" onClick={() => navigate("/vendas?nova=1")}>+ Nova venda</button>}
+            </div>
+            {purchases.length === 0 ? <p className="text-sm text-mist-500">Nenhuma compra ainda.</p> : (
+              <div className="card overflow-x-auto">
+                <table className="table-shell">
+                  <thead><tr><th>Venda</th><th>Data</th><th>Situação</th><th className="text-right">Total</th></tr></thead>
+                  <tbody>
+                    {purchases.map((s) => (
+                      <tr key={s.id}>
+                        <td className="font-semibold">{s.number}</td><td>{dateBR(s.date)}</td>
+                        <td>{s.status === "cancelada" ? <Pill tone="danger">Cancelada</Pill> : s.openValue > 0.009 ? <Pill tone="warn">Falta {brl(s.openValue)}</Pill> : <Pill tone="success">Paga</Pill>}</td>
+                        <td className="text-right">{brl(s.totalValue)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
+        {historyOf && !isStore && (
           <div className="space-y-5">
             <div>
               <div className="mb-2 flex items-center justify-between">
@@ -219,7 +249,7 @@ export default function CustomersList() {
         )}
       </Modal>
 
-      <ConfirmDialog open={Boolean(toDelete)} title="Excluir cliente" message={`Excluir ${toDelete?.fullName}? Clientes com veículos ou ordens de serviço não podem ser excluídos.`} onConfirm={remove} onCancel={() => setToDelete(null)} danger />
+      <ConfirmDialog open={Boolean(toDelete)} title="Excluir cliente" message={`Excluir ${toDelete?.fullName}? Clientes com ${isStore ? "vendas registradas" : "veículos ou ordens de serviço"} não podem ser excluídos.`} onConfirm={remove} onCancel={() => setToDelete(null)} danger />
     </div>
   );
 }

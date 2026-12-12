@@ -7,7 +7,8 @@ import type { IconName } from "../components/Icon";
  *
  *   - locacao : pedidos, estoque por período, agenda de retirada/devolução;
  *   - clinica : pacientes, agenda de consultas, prontuário e procedimentos;
- *   - oficina : clientes, veículos, ordens de serviço e peças.
+ *   - oficina : clientes, veículos, ordens de serviço e peças;
+ *   - loja    : vendas no balcão, produtos com estoque, clientes e caixa.
  *
  * O segmento é gravado no documento do painel (tenants/{codigo}.segment) e
  * decide o menu, o dashboard e quais telas existem. Painéis antigos, criados
@@ -77,13 +78,13 @@ export const SEGMENTS: SegmentConfig[] = [
     clientWord: "Paciente",
     serviceWord: "Procedimento",
     staffWord: "Profissional",
-    tone: "#1f8a62",
+    tone: "#0f766e",
   },
   {
     id: "oficina",
     label: "Sistema para Oficinas",
     shortLabel: "Oficina",
-    audience: "Para oficinas mecânicas, auto centers e funilarias",
+    audience: "Para oficinas mecânicas, auto centers e funilarias (prestação de serviço)",
     tagline: "Ordens de serviço, veículos dos clientes, peças em estoque e o caixa da oficina.",
     icon: "wrench",
     examples: ["Mecânica geral", "Auto elétrica", "Funilaria e pintura", "Motos"],
@@ -93,23 +94,23 @@ export const SEGMENTS: SegmentConfig[] = [
     clientWord: "Cliente",
     serviceWord: "Serviço",
     staffWord: "Mecânico",
-    tone: "#b4741a",
+    tone: "#c2410c",
   },
   {
     id: "loja",
     label: "Sistema para Lojas",
     shortLabel: "Loja",
-    audience: "Para lojinhas de roupa, joias, acessórios e presentes",
-    tagline: "Vendas no balcão, produtos em estoque e o dinheiro da loja.",
-    icon: "bag",
-    examples: ["Roupas", "Joias e semijoias", "Calçados", "Presentes"],
-    highlights: ["Venda rápida com baixa no estoque", "Alerta de estoque baixo", "Financeiro e despesas"],
-    companyPlaceholder: "Ex.: Boutique Bella",
-    signupHeadline: "Sua loja organizada, da vitrine ao caixa.",
+    audience: "Para lojinhas, comércios e vendas no balcão",
+    tagline: "Venda rápida no balcão, produtos com estoque, clientes e o caixa do dia, sem complicação.",
+    icon: "store",
+    examples: ["Roupas e acessórios", "Papelaria e presentes", "Mercearia e conveniência", "Cosméticos"],
+    highlights: ["Tela de venda rápida com carrinho", "Produtos com estoque e alerta de mínimo", "Caixa do dia e vendas fiado"],
+    companyPlaceholder: "Ex.: Lojinha da Ana",
+    signupHeadline: "Sua loja vendendo e organizada, do balcão ao caixa.",
     clientWord: "Cliente",
     serviceWord: "Produto",
     staffWord: "Vendedor",
-    tone: "#b2405a",
+    tone: "#6d28d9",
   },
 ];
 

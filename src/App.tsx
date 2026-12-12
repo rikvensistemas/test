@@ -33,9 +33,10 @@ import WorkshopDashboard from "./pages/Workshop/WorkshopDashboard";
 import CustomersList from "./pages/Workshop/CustomersList";
 import VehiclesList from "./pages/Workshop/VehiclesList";
 import ServiceOrdersList from "./pages/Workshop/ServiceOrdersList";
-import StoreClients from "./pages/Store/StoreClients";
-import SalesPage from "./pages/Store/SalesPage";
 import PartsList from "./pages/Workshop/PartsList";
+import StoreDashboard from "./pages/Store/StoreDashboard";
+import SalesPage from "./pages/Store/SalesPage";
+import StoreProductsPage from "./pages/Store/StoreProductsPage";
 import StaffPage from "./pages/Shared/StaffPage";
 import CatalogPage from "./pages/Shared/CatalogPage";
 import SegmentFinancial from "./pages/Shared/SegmentFinancial";
@@ -51,22 +52,17 @@ function Home() {
   const { segment } = useAuth();
   if (segment.id === "clinica") return <ClinicDashboard />;
   if (segment.id === "oficina") return <WorkshopDashboard />;
-  if (segment.id === "loja") return <SalesPage />;
+  if (segment.id === "loja") return <StoreDashboard />;
   return <Dashboard />;
 }
 
 /** Algumas rotas têm uma tela por sistema (ex.: clientes, financeiro). */
 function BySegment({ locacao, oficina, clinica, loja }: { locacao: React.ReactNode; oficina?: React.ReactNode; clinica?: React.ReactNode; loja?: React.ReactNode }) {
   const { segment } = useAuth();
+  if (segment.id === "loja") return <>{loja ?? <Navigate to="/" replace />}</>;
   if (segment.id === "oficina") return <>{oficina ?? <Navigate to="/" replace />}</>;
   if (segment.id === "clinica") return <>{clinica ?? <Navigate to="/" replace />}</>;
-  if (segment.id === "loja") return <>{loja ?? <Navigate to="/" replace />}</>;
   return <>{locacao}</>;
-}
-
-function StoreOr({ other }: { other: React.ReactNode }) {
-  const { segment } = useAuth();
-  return segment.id === "loja" ? <SegmentFinancial /> : <>{other}</>;
 }
 
 /** A raiz do site: visitante vê a página inicial; quem está logado entra no painel. */
@@ -140,7 +136,7 @@ export default function App() {
               path="clientes"
               element={
                 <ProtectedRoute requiredModule="clients">
-                  <BySegment locacao={<ClientsList />} oficina={<CustomersList />} loja={<StoreClients />} />
+                  <BySegment locacao={<ClientsList />} oficina={<CustomersList />} loja={<CustomersList />} />
                 </ProtectedRoute>
               }
             />
@@ -148,8 +144,7 @@ export default function App() {
               path="financeiro"
               element={
                 <ProtectedRoute requiredModule="financial">
-                  {/* loja usa o financeiro simples */}
-                  <StoreOr other={<BySegment locacao={<Financial />} oficina={<SegmentFinancial />} clinica={<SegmentFinancial />} />} />
+                  <BySegment locacao={<Financial />} oficina={<SegmentFinancial />} clinica={<SegmentFinancial />} loja={<SegmentFinancial />} />
                 </ProtectedRoute>
               }
             />
@@ -174,10 +169,14 @@ export default function App() {
             <Route path="profissionais" element={<Only segments={["clinica"]}><ProtectedRoute requiredModule="staff"><StaffPage /></ProtectedRoute></Only>} />
             <Route path="procedimentos" element={<Only segments={["clinica"]}><ProtectedRoute requiredModule="catalog"><CatalogPage /></ProtectedRoute></Only>} />
 
+            {/* ---- Loja ---- */}
+            <Route path="vendas" element={<Only segments={["loja"]}><ProtectedRoute requiredModule="sales"><SalesPage /></ProtectedRoute></Only>} />
+            <Route path="produtos" element={<Only segments={["loja"]}><ProtectedRoute requiredModule="storeProducts"><StoreProductsPage /></ProtectedRoute></Only>} />
+
             {/* ---- Oficina ---- */}
             <Route path="veiculos" element={<Only segments={["oficina"]}><ProtectedRoute requiredModule="vehicles"><VehiclesList /></ProtectedRoute></Only>} />
             <Route path="ordens-de-servico" element={<Only segments={["oficina"]}><ProtectedRoute requiredModule="serviceOrders"><ServiceOrdersList /></ProtectedRoute></Only>} />
-            <Route path="pecas" element={<Only segments={["oficina", "loja"]}><ProtectedRoute requiredModule="parts"><PartsList /></ProtectedRoute></Only>} />
+            <Route path="pecas" element={<Only segments={["oficina"]}><ProtectedRoute requiredModule="parts"><PartsList /></ProtectedRoute></Only>} />
             <Route path="mecanicos" element={<Only segments={["oficina"]}><ProtectedRoute requiredModule="staff"><StaffPage /></ProtectedRoute></Only>} />
             <Route path="servicos" element={<Only segments={["oficina"]}><ProtectedRoute requiredModule="catalog"><CatalogPage /></ProtectedRoute></Only>} />
           </Route>

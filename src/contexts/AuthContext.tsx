@@ -4,7 +4,6 @@ import { AuthService, SUPPORT_KEY } from "../services/AuthService";
 import { emptyPermissions } from "../services/EmployeeService";
 import { AppUser } from "../types";
 import { TenantMeta, setCurrentTenant } from "../firebase/tenant";
-import { getSegment } from "../utils/segments";
 import { applyAccent } from "../utils/accent";
 
 interface AuthContextValue {
@@ -37,8 +36,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // Ordem importa: o painel ativo precisa estar definido ANTES de qualquer
     // tela tentar ler dados — assim nada nunca cai no painel errado.
     setCurrentTenant(meta);
-    // Sem cor escolhida, cada sistema usa a sua (locação mantém o padrão).
-    applyAccent(meta?.accent || (meta && meta.segment !== "locacao" ? getSegment(meta.segment).tone : null));
+    applyAccent(meta?.accent);
     setTenant(meta);
   }
 

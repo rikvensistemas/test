@@ -1,5 +1,3 @@
-import { PartService } from "../services/PartService";
-import { Part } from "../types";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
@@ -8,7 +6,9 @@ import { ClientService } from "../services/ClientService";
 import { PatientService } from "../services/PatientService";
 import { ServiceOrderService } from "../services/ServiceOrderService";
 import { VehicleService, formatPlate } from "../services/VehicleService";
-import { Appointment, Client, Patient, ServiceOrder, Vehicle } from "../types";
+import { SaleService } from "../services/SaleService";
+import { StoreProductService } from "../services/StoreProductService";
+import { Appointment, Client, Patient, Sale, ServiceOrder, StoreProduct, Vehicle } from "../types";
 import { dateBR } from "../utils/dates";
 
 interface Hit {
@@ -27,34 +27,36 @@ export function SegmentSearch() {
   const navigate = useNavigate();
   const { segment, can } = useAuth();
   const isClinic = segment.id === "clinica";
+  const isStore = segment.id === "loja";
 
   const [patients, setPatients] = useState<Patient[]>([]);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [clients, setClients] = useState<Client[]>([]);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [orders, setOrders] = useState<ServiceOrder[]>([]);
+  const [sales, setSales] = useState<Sale[]>([]);
+  const [storeProducts, setStoreProducts] = useState<StoreProduct[]>([]);
   const [term, setTerm] = useState("");
   const [open, setOpen] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
 
-  const isStore = segment.id === "loja";
-  const [products, setProducts] = useState<Part[]>([]);
-
   useEffect(() => {
-    if (isStore) {
-      const a = ClientService.subscribeAll(setClients);
-      const b = PartService.subscribeAll(setProducts);
-      return () => {
-        a();
-        b();
-      };
-    }
     if (isClinic) {
       const u1 = PatientService.subscribeAll(setPatients);
       const u2 = AppointmentService.subscribeAll(setAppointments);
       return () => {
         u1();
         u2();
+      };
+    }
+    if (isStore) {
+      const s1 = ClientService.subscribeAll(setClients);
+      const s2 = SaleService.subscribeAll(setSales);
+      const s3 = StoreProductService.subscribeAll(setStoreProducts);
+      return () => {
+        s1();
+        s2();
+        s3();
       };
     }
     const u1 = ClientService.subscribeAll(setClients);
@@ -79,12 +81,7 @@ export function SegmentSearch() {
     if (term.trim().length < 2) return [];
     const q = encodeURIComponent(term.trim());
     const out: Group[] = [];
-    if (isStore) {
-      out.push(
-        { label: "Produtos", hits: PartService.search(products, term).slice(0, 5).map((p) => ({ id: p.id, title: p.name, hint: `${p.quantity} un.`, to: "/pecas" })) },
-        { label: "Clientes", hits: ClientService.search(clients, term).slice(0, 5).map((c) => ({ id: c.id, title: c.fullName, hint: c.phone, to: `/clientes?buscar=${encodeURIComponent(c.fullName)}` })) }
-      );
-    } else if (isClinic) {
+    if (isClinic) {
       if (can("patients", "view")) {
         out.push({
           label: "Pacientes",
@@ -99,6 +96,25 @@ export function SegmentSearch() {
             .filter((a) => a.patientName.toLowerCase().includes(t))
             .slice(0, 4)
             .map((a) => ({ id: a.id, title: a.patientName, hint: `${dateBR(a.date)} ${a.time}`, to: `/consultas?data=${a.date}` })),
+        });
+      }
+    } else if (isStore) {
+      if (can("sales", "view")) {
+        out.push({
+          label: "Vendas",
+          hits: SaleService.search(sales, term).slice(0, 5).map((s) => ({ id: s.id, title: s.number, hint: `${s.clientName} · ${dateBR(s.date)}`, to: `/vendas?buscar=${encodeURIComponent(s.number)}` })),
+        });
+      }
+      if (can("storeProducts", "view")) {
+        out.push({
+          label: "Produtos",
+          hits: StoreProductService.search(storeProducts, term).slice(0, 5).map((p) => ({ id: p.id, title: p.name, hint: p.code, to: "/produtos" })),
+        });
+      }
+      if (can("clients", "view")) {
+        out.push({
+          label: "Clientes",
+          hits: ClientService.search(clients, term).slice(0, 5).map((c) => ({ id: c.id, title: c.fullName, hint: c.phone, to: `/clientes?buscar=${encodeURIComponent(c.fullName)}` })),
         });
       }
     } else {
@@ -123,7 +139,7 @@ export function SegmentSearch() {
     }
     void q;
     return out.filter((g) => g.hits.length > 0);
-  }, [term, isClinic, patients, appointments, clients, vehicles, orders, can, isStore, products]);
+  }, [term, isClinic, isStore, patients, appointments, clients, vehicles, orders, sales, storeProducts, can]);
 
   function go(to: string) {
     setOpen(false);
@@ -134,7 +150,7 @@ export function SegmentSearch() {
   return (
     <div ref={boxRef} className="relative max-w-md w-full min-w-0 flex-1">
       <input
-        placeholder={isStore ? "Pesquisar produto ou cliente..." : isClinic ? "Pesquisar paciente ou consulta..." : "Pesquisar placa, cliente ou OS..."}
+        placeholder={isClinic ? "Pesquisar paciente ou consulta..." : isStore ? "Pesquisar produto, venda ou cliente..." : "Pesquisar placa, cliente ou OS..."}
         value={term}
         onChange={(e) => {
           setTerm(e.target.value);

@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { AppointmentService } from "../services/AppointmentService";
 import { ServiceOrderService } from "../services/ServiceOrderService";
-import { Sale, SaleService, describeSale } from "../services/SaleService";
-import { Appointment, SegmentPayment, ServiceOrder } from "../types";
+import { Appointment, Sale, SegmentPayment, ServiceOrder } from "../types";
+import { SaleService } from "../services/SaleService";
 import { SegmentId } from "../utils/segments";
 
 /** Um pagamento recebido, já "achatado" para virar linha de tabela ou soma. */
@@ -24,13 +24,12 @@ export interface ReceivedPayment extends SegmentPayment {
 export function useSegmentPayments(segment: SegmentId) {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [orders, setOrders] = useState<ServiceOrder[]>([]);
-
   const [sales, setSales] = useState<Sale[]>([]);
 
   useEffect(() => {
-    if (segment === "loja") return SaleService.subscribeAll(setSales);
     if (segment === "clinica") return AppointmentService.subscribeAll(setAppointments);
     if (segment === "oficina") return ServiceOrderService.subscribeAll(setOrders);
+    if (segment === "loja") return SaleService.subscribeAll(setSales);
   }, [segment]);
 
   const payments = useMemo<ReceivedPayment[]>(() => {
@@ -49,10 +48,12 @@ export function useSegmentPayments(segment: SegmentId) {
         );
     }
     if (segment === "loja") {
-      return sales.map((s) => ({ id: s.id, amount: s.total, method: s.method, date: s.date, who: s.clientName, what: describeSale(s), refId: s.id }) as ReceivedPayment);
+      return sales
+        .filter((s) => s.status !== "cancelada")
+        .flatMap((s) => (s.payments || []).map((p) => ({ ...p, who: s.clientName, what: s.number, staffName: s.sellerName, refId: s.id })));
     }
     return [];
   }, [segment, appointments, orders, sales]);
 
-  return { payments, appointments, orders };
+  return { payments, appointments, orders, sales };
 }

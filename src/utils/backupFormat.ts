@@ -39,9 +39,10 @@ export const FIRESTORE_COLLECTIONS: { name: string; label: string }[] = [
   { name: "vehicles", label: "Veículos" },
   { name: "serviceOrders", label: "Ordens de serviço" },
   { name: "parts", label: "Peças (estoque)" },
-  // Lojas
-  { name: "sales", label: "Vendas" },
   // Clínica e oficina
+  // Sistema para lojas
+  { name: "storeProducts", label: "Produtos da loja" },
+  { name: "sales", label: "Vendas" },
   { name: "staff", label: "Profissionais / mecânicos" },
   { name: "services", label: "Procedimentos / serviços" },
 ];
@@ -53,7 +54,8 @@ const SEGMENT_ONLY: Record<string, string[]> = {
   medicalRecords: ["clinica"],
   vehicles: ["oficina"],
   serviceOrders: ["oficina"],
-  parts: ["oficina", "loja"],
+  parts: ["oficina"],
+  storeProducts: ["loja"],
   sales: ["loja"],
   staff: ["clinica", "oficina"],
   services: ["clinica", "oficina"],

@@ -3,9 +3,10 @@ import { useNavigate } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
 import { useSegmentPayments } from "../hooks/useSegmentPayments";
 import { PartService } from "../services/PartService";
+import { StoreProductService } from "../services/StoreProductService";
 import { OPEN_STATUSES } from "../services/ServiceOrderService";
 import { formatPlate } from "../services/VehicleService";
-import { Part } from "../types";
+import { Part, StoreProduct } from "../types";
 import { isOverdue, todayYMD } from "../utils/dates";
 import { brl } from "../utils/segmentPayments";
 
@@ -22,14 +23,15 @@ const TONE = { warn: "text-warn", danger: "text-danger", steel: "text-steel" } a
 export function SegmentNotifications() {
   const navigate = useNavigate();
   const { segment } = useAuth();
-  const { appointments, orders } = useSegmentPayments(segment.id);
+  const { appointments, orders, sales } = useSegmentPayments(segment.id);
   const [parts, setParts] = useState<Part[]>([]);
+  const [storeProducts, setStoreProducts] = useState<StoreProduct[]>([]);
   const [open, setOpen] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (segment.id !== "oficina" && segment.id !== "loja") return;
-    return PartService.subscribeAll(setParts);
+    if (segment.id === "oficina") return PartService.subscribeAll(setParts);
+    if (segment.id === "loja") return StoreProductService.subscribeAll(setStoreProducts);
   }, [segment.id]);
 
   useEffect(() => {
@@ -49,6 +51,13 @@ export function SegmentNotifications() {
         if (a.status === "concluido" && (a.price || 0) - (a.discount || 0) - (a.amountPaid || 0) > 0.009)
           list.push({ id: `p-${a.id}`, text: `Pagamento pendente — ${a.patientName} (${brl(a.price - (a.discount || 0) - (a.amountPaid || 0))})`, tone: "warn", to: `/consultas?data=${a.date}` });
       });
+    } else if (segment.id === "loja") {
+      sales.forEach((s) => {
+        if (s.status !== "cancelada" && s.openValue > 0.009) list.push({ id: `f-${s.id}`, text: `A receber — ${s.clientName} (${brl(s.openValue)}) · ${s.number}`, tone: "warn", to: `/vendas?buscar=${encodeURIComponent(s.number)}` });
+      });
+      storeProducts
+        .filter((p) => p.active !== false && StoreProductService.isLow(p))
+        .forEach((p) => list.push({ id: `e-${p.id}`, text: `${p.quantity <= 0 ? "Sem estoque" : "Estoque baixo"} — ${p.name} (${p.quantity})`, tone: p.quantity <= 0 ? "danger" : "warn", to: "/produtos?baixo=1" }));
     } else {
       orders.forEach((o) => {
         if (OPEN_STATUSES.includes(o.status) && o.expectedDate && isOverdue(o.expectedDate)) list.push({ id: `l-${o.id}`, text: `OS atrasada — ${o.number} · ${formatPlate(o.vehiclePlate)}`, tone: "danger", to: "/ordens-de-servico" });
@@ -58,7 +67,7 @@ export function SegmentNotifications() {
       parts.filter(PartService.isLow).forEach((p) => list.push({ id: `s-${p.id}`, text: `Estoque baixo — ${p.name} (${p.quantity})`, tone: "warn", to: "/pecas?baixo=1" }));
     }
     return list;
-  }, [segment.id, appointments, orders, parts]);
+  }, [segment.id, appointments, orders, sales, parts, storeProducts]);
 
   return (
     <div ref={boxRef} className="relative">

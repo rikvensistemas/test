@@ -3,12 +3,12 @@ import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { BrandLockup } from "../components/InteractiveLogo";
 import { GlobalSearch } from "../components/GlobalSearch";
 import { SegmentSearch } from "../components/SegmentSearch";
+import { SegmentArt, SegmentArtCluster } from "../components/SegmentArt";
 import { SegmentNotifications } from "../components/SegmentNotifications";
 import { Icon, IconName } from "../components/Icon";
 import { NotificationsBell } from "../components/NotificationsBell";
 import { ThemeToggle } from "../components/ThemeToggle";
 import { TrialBanner } from "../components/TrialBanner";
-import { SegmentDecor } from "../components/SegmentDecor";
 import { useAuth } from "../hooks/useAuth";
 import { AuthService } from "../services/AuthService";
 import { ModuleKey, ROLE_LABELS } from "../types";
@@ -30,15 +30,20 @@ interface NavItem {
 const LOC: SegmentId[] = ["locacao"];
 const CLI: SegmentId[] = ["clinica"];
 const OFI: SegmentId[] = ["oficina"];
+const LOJ: SegmentId[] = ["loja"];
 
 const NAV_ITEMS: NavItem[] = [
   { to: "/", label: "Dashboard", icon: "dashboard", group: "Operação", moduleKey: "dashboard" },
 
   // Locação
   { to: "/agenda", label: "Agenda", icon: "calendar", group: "Operação", moduleKey: "calendar", segments: LOC },
-  { to: "/clientes", label: "Clientes", icon: "users", group: "Operação", moduleKey: "clients", segments: [...LOC, ...OFI, "loja"] },
+  { to: "/clientes", label: "Clientes", icon: "users", group: "Operação", moduleKey: "clients", segments: [...LOC, ...OFI, ...LOJ] },
   { to: "/estoque", label: "Estoque", icon: "package", group: "Operação", moduleKey: "products", segments: LOC },
   { to: "/pedidos", label: "Pedidos", icon: "bag", group: "Operação", moduleKey: "orders", segments: LOC },
+
+  // Loja
+  { to: "/vendas", label: "Vendas", icon: "cart", group: "Loja", moduleKey: "sales", segments: LOJ },
+  { to: "/produtos", label: "Produtos", icon: "package", group: "Loja", moduleKey: "storeProducts", segments: LOJ },
 
   // Clínica
   { to: "/consultas", label: "Agenda de consultas", icon: "calendar", group: "Atendimento", moduleKey: "appointments", segments: CLI },
@@ -52,9 +57,6 @@ const NAV_ITEMS: NavItem[] = [
   { to: "/pecas", label: "Peças", icon: "package", group: "Oficina", moduleKey: "parts", segments: OFI },
   { to: "/servicos", label: "Serviços", icon: "tag", group: "Cadastros", moduleKey: "catalog", segments: OFI },
   { to: "/mecanicos", label: "Mecânicos", icon: "wrench", group: "Cadastros", moduleKey: "staff", segments: OFI },
-
-  // Loja (o início já é a tela de vendas)
-  { to: "/pecas", label: "Produtos", icon: "package", group: "Loja", moduleKey: "parts", segments: ["loja"] },
 
   // Dinheiro
   { to: "/financeiro", label: "Financeiro", icon: "coins", group: "Dinheiro", moduleKey: "financial" },
@@ -111,9 +113,20 @@ export function MainLayout() {
 
   const initial = (user?.name || "?").trim().charAt(0).toUpperCase();
 
+  // Tema do sistema: o CSS troca a paleta inteira quando <html data-segment="..."> muda.
+  useEffect(() => {
+    const root = document.documentElement;
+    root.dataset.segment = segment.id;
+    return () => {
+      delete root.dataset.segment;
+    };
+  }, [segment.id]);
+
   return (
-    <div className="min-h-screen">
-      <SegmentDecor segment={segment.id} />
+    <div className="relative min-h-screen">
+      {/* Figuras do sistema (peças, cruz, sacolas...) espalhadas ao fundo */}
+      <SegmentArt segment={segment.id} variant="page" className="text-steel opacity-[0.07] dark:opacity-[0.09]" />
+
       {/* Fundo escurecido atrás do menu, só quando ele está aberto como gaveta */}
       {mobileOpen && (
         <div
@@ -184,6 +197,13 @@ export function MainLayout() {
           ))}
         </nav>
 
+        {/* Cartão do sistema, com as figuras do tema */}
+        <div className={`relative mx-3 mb-3 overflow-hidden rounded-xl border border-steel/25 bg-steel/10 px-3 py-3 ${collapsed ? "lg:hidden" : ""}`}>
+          <SegmentArtCluster segment={segment.id} className="absolute -right-1 bottom-0" />
+          <p className="relative text-[10px] font-bold uppercase tracking-[0.14em] text-steel">Sistema</p>
+          <p className="relative text-sm font-bold text-mist-100">{segment.shortLabel}</p>
+        </div>
+
         <div className="p-3 border-t border-ink-600 shrink-0">
           <button
             onClick={() => setCollapsed((c) => !c)}
@@ -216,7 +236,8 @@ export function MainLayout() {
       {/* Deixa espaço pro menu fixo em telas grandes; no celular o menu fica
           fora da tela, então não precisa de margem nenhuma aqui. */}
       <div className={`min-h-screen flex flex-col ${collapsed ? "lg:pl-[76px]" : "lg:pl-64"} transition-[padding] duration-200`}>
-        <header className="sticky top-0 z-20 h-16 border-b border-ink-600 bg-ink-800/80 backdrop-blur-xl flex items-center px-3 md:px-6 gap-2 md:gap-4 shrink-0">
+        <div className="sticky top-0 z-20 shrink-0">
+        <header className="h-16 border-b border-ink-600 bg-ink-800/80 backdrop-blur-xl flex items-center px-3 md:px-6 gap-2 md:gap-4">
           <button
             className="lg:hidden btn-ghost !px-2.5 !py-2 shrink-0"
             onClick={() => {
@@ -236,7 +257,9 @@ export function MainLayout() {
             {segment.id === "locacao" ? <NotificationsBell /> : <SegmentNotifications />}
           </div>
         </header>
-        <main className="flex-1 p-3 md:p-6 min-w-0">
+        <div className="theme-stripe" aria-hidden="true" />
+        </div>
+        <main className="relative z-10 flex-1 p-3 md:p-6 min-w-0">
           {/* key = rota: a cada troca de página o conteúdo entra com um fade suave */}
           <div key={location.pathname} className="page-enter">
             <TrialBanner />

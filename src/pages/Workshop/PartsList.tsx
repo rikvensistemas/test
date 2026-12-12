@@ -13,8 +13,7 @@ type Form = { code: string; name: string; brand: string; supplier: string; locat
 const EMPTY: Form = { code: "", name: "", brand: "", supplier: "", location: "", costValue: 0, saleValue: 0, quantity: 0, minQuantity: 1 };
 
 export default function PartsList() {
-  const { can, segment } = useAuth();
-  const store = segment.id === "loja";
+  const { can } = useAuth();
   const [params, setParams] = useSearchParams();
   const [parts, setParts] = useState<Part[]>([]);
   const [term, setTerm] = useState("");
@@ -82,12 +81,12 @@ export default function PartsList() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title={store ? "Produtos" : "Peças"} subtitle={store ? "Estoque da loja. Cada venda baixa sozinha." : "Estoque de peças. A OS baixa sozinha quando o serviço entra em execução."} icon="package">
-        {can("parts", "create") && <button className="btn-primary" onClick={openCreate}><span aria-hidden="true">+</span> {store ? "Novo produto" : "Nova peça"}</button>}
+      <PageHeader title="Peças" subtitle="Estoque de peças. A OS baixa sozinha quando o serviço entra em execução." icon="package">
+        {can("parts", "create") && <button className="btn-primary" onClick={openCreate}><span aria-hidden="true">+</span> Nova peça</button>}
       </PageHeader>
 
       <div className="grid gap-3 sm:grid-cols-3">
-        <StatCard label={store ? "Produtos cadastrados" : "Peças cadastradas"} value={parts.length} icon="package" />
+        <StatCard label="Peças cadastradas" value={parts.length} icon="package" />
         <StatCard label="Estoque baixo" value={lowCount} tone={lowCount > 0 ? "warn" : "neutral"} icon="alert" hint="No mínimo ou abaixo" onClick={lowCount > 0 ? () => setOnlyLow(true) : undefined} />
         <StatCard label="Valor em estoque (custo)" value={brl(stockValue)} tone="steel" icon="coins" />
       </div>
@@ -101,12 +100,12 @@ export default function PartsList() {
 
       <div className="card overflow-x-auto">
         {filtered.length === 0 ? (
-          <EmptyState icon="package" title={parts.length === 0 ? (store ? "Nenhum produto cadastrado" : "Nenhuma peça cadastrada") : "Nada encontrado"}
-            text={parts.length === 0 ? (store ? "Cadastre os produtos da loja." : "Cadastre as peças que a oficina vende para usá-las nas ordens de serviço.") : "Tente outro filtro."}
-            action={parts.length === 0 && can("parts", "create") ? <button className="btn-primary" onClick={openCreate}>Cadastrar</button> : undefined} />
+          <EmptyState icon="package" title={parts.length === 0 ? "Nenhuma peça cadastrada" : "Nenhuma peça encontrada"}
+            text={parts.length === 0 ? "Cadastre as peças que a oficina vende para usá-las nas ordens de serviço." : "Tente outro filtro."}
+            action={parts.length === 0 && can("parts", "create") ? <button className="btn-primary" onClick={openCreate}>Cadastrar peça</button> : undefined} />
         ) : (
           <table className="table-shell">
-            <thead><tr><th>Código</th><th>{store ? "Produto" : "Peça"}</th><th>Local</th><th>Custo</th><th>Venda</th><th>Estoque</th><th></th></tr></thead>
+            <thead><tr><th>Código</th><th>Peça</th><th>Local</th><th>Custo</th><th>Venda</th><th>Estoque</th><th></th></tr></thead>
             <tbody>
               {filtered.map((p) => (
                 <tr key={p.id}>
@@ -131,10 +130,10 @@ export default function PartsList() {
         )}
       </div>
 
-      <Modal open={open} onClose={() => setOpen(false)} title={editing ? (store ? "Editar produto" : "Editar peça") : (store ? "Novo produto" : "Nova peça")} wide>
+      <Modal open={open} onClose={() => setOpen(false)} title={editing ? "Editar peça" : "Nova peça"} wide>
         <form onSubmit={save} className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-3">
-            <Field label="Nome *" className="sm:col-span-2"><input required autoFocus value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder={store ? "Vestido floral M / Anel prata 18" : "Filtro de óleo"} /></Field>
+            <Field label="Nome *" className="sm:col-span-2"><input required autoFocus value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Filtro de óleo" /></Field>
             <Field label="Código"><input value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} /></Field>
             <Field label="Marca"><input value={form.brand} onChange={(e) => setForm({ ...form, brand: e.target.value })} /></Field>
             <Field label="Fornecedor"><input value={form.supplier} onChange={(e) => setForm({ ...form, supplier: e.target.value })} /></Field>
@@ -150,7 +149,7 @@ export default function PartsList() {
           {error && <Notice>{error}</Notice>}
           <div className="flex justify-end gap-2">
             <button type="button" className="btn-secondary" onClick={() => setOpen(false)}>Cancelar</button>
-            <button className="btn-primary" disabled={saving}>{saving ? "Salvando..." : "Salvar"}</button>
+            <button className="btn-primary" disabled={saving}>{saving ? "Salvando..." : "Salvar peça"}</button>
           </div>
         </form>
       </Modal>
@@ -169,7 +168,7 @@ export default function PartsList() {
         )}
       </Modal>
 
-      <ConfirmDialog open={Boolean(toDelete)} title="Excluir" message={`Excluir ${toDelete?.name}? Ordens de serviço antigas continuam com o nome e o valor registrados.`} onConfirm={async () => { if (toDelete) await PartService.remove(toDelete.id); setToDelete(null); }} onCancel={() => setToDelete(null)} danger />
+      <ConfirmDialog open={Boolean(toDelete)} title="Excluir peça" message={`Excluir ${toDelete?.name}? Ordens de serviço antigas continuam com o nome e o valor registrados.`} onConfirm={async () => { if (toDelete) await PartService.remove(toDelete.id); setToDelete(null); }} onCancel={() => setToDelete(null)} danger />
     </div>
   );
 }

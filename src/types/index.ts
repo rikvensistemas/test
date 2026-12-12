@@ -24,6 +24,9 @@ export type ModuleKey =
   | "vehicles"
   | "serviceOrders"
   | "parts"
+  // Sistema para lojas
+  | "sales"
+  | "storeProducts"
   // Usados pela clínica e pela oficina
   | "staff"
   | "catalog";
@@ -354,6 +357,7 @@ export type ExpenseCategory =
   | "aluguel"
   | "insumos"
   | "pecas"
+  | "mercadoria"
   | "marketing"
   | "impostos"
   | "outras";
@@ -368,6 +372,7 @@ export const EXPENSE_CATEGORY_LABELS: Record<ExpenseCategory, string> = {
   aluguel: "Aluguel",
   insumos: "Insumos e materiais",
   pecas: "Compra de peças",
+  mercadoria: "Compra de mercadoria",
   marketing: "Marketing",
   impostos: "Impostos e taxas",
   outras: "Outras despesas",
@@ -378,7 +383,7 @@ export const EXPENSE_CATEGORIES_BY_SEGMENT: Record<"locacao" | "clinica" | "ofic
   locacao: ["energia", "internet", "lavanderia", "costureira", "funcionarios", "material", "outras"],
   clinica: ["aluguel", "energia", "internet", "funcionarios", "insumos", "marketing", "impostos", "outras"],
   oficina: ["aluguel", "energia", "internet", "funcionarios", "pecas", "insumos", "marketing", "impostos", "outras"],
-  loja: ["energia", "internet", "lavanderia", "costureira", "funcionarios", "material", "outras"],
+  loja: ["aluguel", "energia", "internet", "funcionarios", "mercadoria", "marketing", "impostos", "outras"],
 };
 
 export interface Expense {
@@ -684,6 +689,56 @@ export interface ServiceOrder {
   /** As peças já foram baixadas do estoque (evita baixar duas vezes). */
   stockDeducted?: boolean;
   internalNotes?: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+/** ---------- LOJA ---------- */
+
+/** Produto à venda na loja (não confundir com o "produto de locação"). */
+export interface StoreProduct {
+  id: string;
+  code: string; // código interno ou de barras
+  name: string;
+  category?: string;
+  costValue: number;
+  saleValue: number;
+  quantity: number;
+  /** Abaixo (ou igual) disso, aparece o alerta de estoque baixo. */
+  minQuantity: number;
+  active: boolean;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface SaleItem {
+  /** id do produto no estoque (vazio = item avulso, sem baixa de estoque). */
+  productId?: string;
+  name: string;
+  quantity: number;
+  unitValue: number;
+  /** Custo na hora da venda — guarda o lucro mesmo que o custo mude depois. */
+  costValue?: number;
+}
+
+export type SaleStatus = "concluida" | "cancelada";
+
+export interface Sale {
+  id: string;
+  number: string; // VD-000001
+  date: string; // YYYY-MM-DD
+  clientId?: string;
+  clientName: string; // "Consumidor" quando não escolhe cliente
+  items: SaleItem[];
+  discount: number;
+  totalValue: number;
+  amountPaid: number;
+  /** Quanto ainda falta receber (venda fiado / parcial). */
+  openValue: number;
+  payments: SegmentPayment[];
+  status: SaleStatus;
+  sellerName: string;
+  notes?: string;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
 }

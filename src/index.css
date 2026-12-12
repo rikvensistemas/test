@@ -53,8 +53,7 @@
   --shadow-pop: 0 2px 4px rgb(16 24 40 / 0.05), 0 16px 32px -10px rgb(16 24 40 / 0.18);
 }
 
-html.dark,
-.force-dark {
+html.dark {
   color-scheme: dark;
 
   --c-ink-900: 11 13 18;
@@ -483,66 +482,238 @@ html.theme-switching *::after {
 }
 
 /* ==========================================================================
-   PÁGINA INICIAL — visual tecnológico
-   .force-dark mantém um trecho (topo, segurança, chamada final) sempre no
-   tema escuro, mesmo com o site no modo claro: usa os mesmos tokens de cor.
+   TEMA POR SISTEMA
+   Cada sistema (locação, clínica, oficina, loja) tem a sua paleta. O app põe
+   data-segment="..." no <html>; a página inicial também usa o atributo em
+   blocos isolados, para mostrar a cor de cada sistema ao lado dos outros.
+   Se o administrador escolher uma "cor de destaque" em Configurações, ela
+   continua valendo por cima (ela só troca o tom de destaque).
+   Locação mantém o visual original (sem sobrescrever nada).
    ========================================================================== */
-.tech-grid {
-  background-image: linear-gradient(rgb(255 255 255 / 0.05) 1px, transparent 1px),
-    linear-gradient(90deg, rgb(255 255 255 / 0.05) 1px, transparent 1px);
-  background-size: 44px 44px;
-  -webkit-mask-image: radial-gradient(ellipse 85% 75% at 50% 30%, #000 25%, transparent 78%);
-  mask-image: radial-gradient(ellipse 85% 75% at 50% 30%, #000 25%, transparent 78%);
+
+/* ---------------- CLÍNICA: verde-água, limpo, clima de saúde ---------------- */
+[data-segment="clinica"] {
+  --c-ink-900: 240 248 246;
+  --c-ink-800: 255 255 255;
+  --c-ink-700: 235 246 243;
+  --c-ink-600: 214 232 228;
+  --c-ink-500: 184 211 205;
+  --c-mist-100: 16 32 32;
+  --c-mist-300: 52 74 73;
+  --c-mist-500: 92 116 114;
+  --c-mist-700: 148 168 165;
+  --c-diamond: 15 118 110;
+  --c-diamond-soft: 20 148 136;
+  --c-diamond-dim: 190 232 226;
+  --c-on-diamond: 255 255 255;
+  --c-silver: 130 152 149;
+  --c-silver-soft: 178 198 195;
+  --c-silver-dim: 224 238 235;
+  --c-steel: 13 128 118;
+  --c-steel-soft: 32 168 154;
+  --c-steel-dim: 190 232 226;
+  --c-champagne: 46 125 200;
+  --c-champagne-soft: 90 160 225;
+  --c-champagne-dim: 207 228 245;
+  --bg-glow-a: rgb(20 184 166 / 0.11);
+  --bg-glow-b: rgb(56 189 248 / 0.1);
+  --grad-primary: linear-gradient(180deg, rgb(var(--c-diamond-soft)) 0%, rgb(var(--c-diamond)) 100%);
 }
-.glow-orb {
+html.dark[data-segment="clinica"],
+html.dark [data-segment="clinica"] {
+  --c-ink-900: 8 19 20;
+  --c-ink-800: 13 28 29;
+  --c-ink-700: 20 40 41;
+  --c-ink-600: 32 58 58;
+  --c-ink-500: 50 84 84;
+  --c-mist-100: 232 245 243;
+  --c-mist-300: 190 214 210;
+  --c-mist-500: 142 170 166;
+  --c-mist-700: 96 122 119;
+  --c-diamond: 153 235 222;
+  --c-diamond-soft: 110 214 200;
+  --c-diamond-dim: 40 84 80;
+  --c-on-diamond: 5 36 33;
+  --c-silver: 130 160 156;
+  --c-silver-soft: 70 98 96;
+  --c-silver-dim: 30 52 52;
+  --c-steel: 52 211 190;
+  --c-steel-soft: 110 231 214;
+  --c-steel-dim: 22 78 72;
+  --c-champagne: 110 180 240;
+  --c-champagne-soft: 155 205 248;
+  --c-champagne-dim: 28 56 84;
+  --bg-glow-a: rgb(45 212 191 / 0.12);
+  --bg-glow-b: rgb(56 189 248 / 0.08);
+  --grad-primary: linear-gradient(180deg, rgb(var(--c-diamond)) 0%, rgb(var(--c-diamond-soft)) 100%);
+}
+
+/* ---------------- OFICINA: grafite e laranja de segurança ---------------- */
+[data-segment="oficina"] {
+  --c-ink-900: 245 243 240;
+  --c-ink-800: 255 255 255;
+  --c-ink-700: 240 237 232;
+  --c-ink-600: 226 221 213;
+  --c-ink-500: 199 192 181;
+  --c-mist-100: 28 25 22;
+  --c-mist-300: 72 66 60;
+  --c-mist-500: 111 104 96;
+  --c-mist-700: 160 153 144;
+  --c-diamond: 194 65 12;
+  --c-diamond-soft: 224 96 30;
+  --c-diamond-dim: 250 214 186;
+  --c-on-diamond: 255 255 255;
+  --c-silver: 140 133 125;
+  --c-silver-soft: 190 183 174;
+  --c-silver-dim: 233 229 222;
+  --c-steel: 194 65 12;
+  --c-steel-soft: 234 106 40;
+  --c-steel-dim: 252 222 196;
+  --c-champagne: 71 85 105;
+  --c-champagne-soft: 100 116 139;
+  --c-champagne-dim: 215 221 230;
+  --bg-glow-a: rgb(234 100 20 / 0.1);
+  --bg-glow-b: rgb(120 113 108 / 0.14);
+  --grad-primary: linear-gradient(180deg, rgb(var(--c-diamond-soft)) 0%, rgb(var(--c-diamond)) 100%);
+}
+html.dark[data-segment="oficina"],
+html.dark [data-segment="oficina"] {
+  --c-ink-900: 17 16 15;
+  --c-ink-800: 26 24 22;
+  --c-ink-700: 37 34 31;
+  --c-ink-600: 55 50 45;
+  --c-ink-500: 80 73 66;
+  --c-mist-100: 244 240 234;
+  --c-mist-300: 208 200 190;
+  --c-mist-500: 160 152 142;
+  --c-mist-700: 112 105 97;
+  --c-diamond: 251 146 60;
+  --c-diamond-soft: 253 186 116;
+  --c-diamond-dim: 80 46 18;
+  --c-on-diamond: 28 14 3;
+  --c-silver: 150 142 132;
+  --c-silver-soft: 92 86 78;
+  --c-silver-dim: 44 40 36;
+  --c-steel: 251 146 60;
+  --c-steel-soft: 253 186 116;
+  --c-steel-dim: 82 48 20;
+  --c-champagne: 148 163 184;
+  --c-champagne-soft: 186 198 214;
+  --c-champagne-dim: 44 52 66;
+  --bg-glow-a: rgb(251 146 60 / 0.12);
+  --bg-glow-b: rgb(120 113 108 / 0.1);
+  --grad-primary: linear-gradient(180deg, rgb(var(--c-diamond)) 0%, rgb(var(--c-diamond-soft)) 100%);
+}
+
+/* ---------------- LOJA: violeta e rosa, vitrine alegre ---------------- */
+[data-segment="loja"] {
+  --c-ink-900: 247 245 253;
+  --c-ink-800: 255 255 255;
+  --c-ink-700: 242 239 251;
+  --c-ink-600: 230 225 245;
+  --c-ink-500: 207 198 232;
+  --c-mist-100: 28 22 44;
+  --c-mist-300: 72 62 98;
+  --c-mist-500: 112 102 140;
+  --c-mist-700: 160 152 186;
+  --c-diamond: 109 40 217;
+  --c-diamond-soft: 139 92 246;
+  --c-diamond-dim: 221 214 254;
+  --c-on-diamond: 255 255 255;
+  --c-silver: 140 132 165;
+  --c-silver-soft: 190 184 212;
+  --c-silver-dim: 234 230 245;
+  --c-steel: 109 40 217;
+  --c-steel-soft: 139 92 246;
+  --c-steel-dim: 226 218 252;
+  --c-champagne: 219 39 119;
+  --c-champagne-soft: 236 100 160;
+  --c-champagne-dim: 252 220 235;
+  --bg-glow-a: rgb(139 92 246 / 0.11);
+  --bg-glow-b: rgb(244 114 182 / 0.1);
+  --grad-primary: linear-gradient(180deg, rgb(var(--c-diamond-soft)) 0%, rgb(var(--c-diamond)) 100%);
+}
+html.dark[data-segment="loja"],
+html.dark [data-segment="loja"] {
+  --c-ink-900: 14 11 24;
+  --c-ink-800: 22 18 36;
+  --c-ink-700: 31 26 49;
+  --c-ink-600: 46 40 70;
+  --c-ink-500: 68 60 98;
+  --c-mist-100: 242 238 250;
+  --c-mist-300: 205 198 224;
+  --c-mist-500: 158 150 184;
+  --c-mist-700: 108 100 134;
+  --c-diamond: 221 214 254;
+  --c-diamond-soft: 196 181 253;
+  --c-diamond-dim: 62 44 110;
+  --c-on-diamond: 28 14 58;
+  --c-silver: 150 142 175;
+  --c-silver-soft: 88 80 112;
+  --c-silver-dim: 40 34 60;
+  --c-steel: 167 139 250;
+  --c-steel-soft: 196 181 253;
+  --c-steel-dim: 58 42 100;
+  --c-champagne: 244 114 182;
+  --c-champagne-soft: 249 168 212;
+  --c-champagne-dim: 90 30 62;
+  --bg-glow-a: rgb(167 139 250 / 0.13);
+  --bg-glow-b: rgb(244 114 182 / 0.08);
+  --grad-primary: linear-gradient(180deg, rgb(var(--c-diamond)) 0%, rgb(var(--c-diamond-soft)) 100%);
+}
+
+/* Em blocos isolados (página inicial) o fundo também assume a cor do sistema. */
+div[data-segment],
+section[data-segment],
+article[data-segment] {
+  color: rgb(var(--c-mist-100));
+}
+
+/* ---------------- Faixa decorativa sob o topo ---------------- */
+.theme-stripe {
+  height: 0;
+}
+[data-segment="oficina"] .theme-stripe {
+  height: 5px;
+  /* faixa de aviso de oficina: listras inclinadas */
+  background: repeating-linear-gradient(-45deg, rgb(var(--c-steel)) 0 9px, rgb(var(--c-ink-900)) 9px 18px);
+  opacity: 0.85;
+}
+[data-segment="clinica"] .theme-stripe {
+  height: 3px;
+  background: linear-gradient(90deg, rgb(var(--c-steel)), rgb(var(--c-champagne)), rgb(var(--c-steel-soft)));
+}
+[data-segment="loja"] .theme-stripe {
+  height: 4px;
+  background: linear-gradient(90deg, rgb(var(--c-steel)), rgb(var(--c-champagne)), rgb(var(--c-steel-soft)));
+}
+
+/* ---------------- Personalidade dos cartões ---------------- */
+[data-segment="clinica"] .card {
+  border-radius: 1.25rem; /* cantos mais macios */
+}
+[data-segment="oficina"] .card {
+  border-radius: 0.75rem; /* mais reto, mais "chapa" */
+  border-left-width: 3px;
+  border-left-color: rgb(var(--c-steel) / 0.55);
+}
+[data-segment="loja"] .card {
+  border-radius: 1.1rem;
+}
+
+/* ---------------- Figuras decorativas ---------------- */
+@keyframes art-float {
+  0%, 100% { transform: translateY(0) rotate(var(--r, 0deg)); }
+  50% { transform: translateY(-8px) rotate(calc(var(--r, 0deg) + 3deg)); }
+}
+.segment-art-item {
   position: absolute;
-  border-radius: 9999px;
-  filter: blur(90px);
-  pointer-events: none;
+  transform: rotate(var(--r, 0deg));
+  animation: art-float 9s ease-in-out infinite;
+  animation-delay: var(--d, 0s);
 }
-.glass {
-  background: linear-gradient(180deg, rgb(255 255 255 / 0.07), rgb(255 255 255 / 0.02));
-  border: 1px solid rgb(255 255 255 / 0.1);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 30px 60px -30px rgb(0 0 0 / 0.85);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-}
-.text-gradient {
-  background: linear-gradient(100deg, #eef2fb 0%, #9cc9f0 50%, #60a5e0 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-.eyebrow {
-  @apply font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-steel;
-}
-@keyframes floatY {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-8px); }
-}
-@keyframes pulseDot {
-  0% { box-shadow: 0 0 0 0 rgb(62 201 134 / 0.55); }
-  100% { box-shadow: 0 0 0 9px rgb(62 201 134 / 0); }
-}
-@keyframes drawLine {
-  to { stroke-dashoffset: 0; }
-}
-@keyframes riseIn {
-  from { opacity: 0; transform: translateY(14px); }
-  to { opacity: 1; transform: none; }
-}
-.float-y { animation: floatY 6s ease-in-out infinite; }
-.pulse-dot {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  border-radius: 9999px;
-  background: rgb(var(--c-success));
-  animation: pulseDot 1.8s ease-out infinite;
-}
-.draw-line { stroke-dasharray: 600; stroke-dashoffset: 600; animation: drawLine 1.8s 0.4s ease-out forwards; }
-.rise-in { animation: riseIn 0.7s ease-out both; }
 @media (prefers-reduced-motion: reduce) {
-  .float-y, .pulse-dot, .rise-in { animation: none !important; }
-  .draw-line { animation: none !important; stroke-dashoffset: 0; }
+  .segment-art-item {
+    animation: none;
+  }
 }

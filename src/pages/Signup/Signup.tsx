@@ -3,11 +3,11 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { BrandMark, BrandWordmark } from "../../components/BrandMark";
 import { Icon } from "../../components/Icon";
 import { ThemeToggle } from "../../components/ThemeToggle";
-import { SegmentDecor } from "../../components/SegmentDecor";
 import { useAuth } from "../../hooks/useAuth";
 import { slugify } from "../../firebase/tenant";
 import { NICHES, NicheId, getNiche } from "../../utils/niches";
 import { SEGMENTS, SegmentId, getSegment, isSegmentId } from "../../utils/segments";
+import { SegmentArt } from "../../components/SegmentArt";
 import { TRIAL_DAYS, TenantService, validateCode, validateUsername } from "../../services/TenantService";
 
 type CodeState = "idle" | "checking" | "free" | "taken" | "invalid";
@@ -125,19 +125,24 @@ export default function Signup() {
   };
 
   return (
-    <div className="min-h-screen lg:grid lg:grid-cols-[minmax(340px,0.8fr)_1.2fr]">
-      <SegmentDecor segment={segmentId} />
+    <div
+      data-segment={segmentId}
+      className="min-h-screen lg:grid lg:grid-cols-[minmax(340px,0.8fr)_1.2fr]"
+      style={{ backgroundColor: "rgb(var(--c-ink-900))", backgroundImage: "radial-gradient(900px 420px at 90% 0%, var(--bg-glow-a), transparent 65%)" }}
+    >
       {/* Lateral escura: marca e o que a pessoa recebe */}
       <aside
         className="relative hidden overflow-hidden px-10 py-12 text-white lg:flex lg:flex-col"
         style={{ background: "radial-gradient(120% 130% at 20% 0%, #1d2330 0%, #0c0e13 65%)" }}
       >
-        <Link to="/inicio" className="flex items-center gap-3" aria-label="Voltar para a página inicial">
+        {/* figuras do sistema escolhido: mudam quando a pessoa troca de sistema */}
+        <SegmentArt segment={segmentId} count={9} className="text-white opacity-[0.08]" />
+        <Link to="/inicio" className="relative flex items-center gap-3" aria-label="Voltar para a página inicial">
           <BrandMark height={28} />
           <BrandWordmark width={118} />
         </Link>
 
-        <div className="mt-auto pb-6">
+        <div className="relative mt-auto pb-6">
           <h1 className="font-marca text-4xl font-extrabold leading-tight tracking-tight">
             {initialSegment || step !== "sistema" ? segment.signupHeadline : "O sistema certo para o seu negócio, pronto em poucos minutos."}
           </h1>

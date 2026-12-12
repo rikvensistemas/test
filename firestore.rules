@@ -263,10 +263,15 @@ service cloud.firestore {
         allow delete: if tAdmin(tid);
       }
 
-      // Lojas
+      // ---------------------------------------------------------------
+      // SISTEMA PARA LOJAS
+      // ---------------------------------------------------------------
+      match /storeProducts/{id} { allow read, write: if tMember(tid); }
       match /sales/{id} {
         allow read, create: if tMember(tid);
-        allow update, delete: if tManagerOrAdmin(tid);
+        // Cancelar uma venda (devolve estoque) só gerente ou administrador.
+        allow update: if tMember(tid) && (request.resource.data.status != 'cancelada' || tManagerOrAdmin(tid));
+        allow delete: if tAdmin(tid);
       }
 
       // Cadastros usados pela clínica e pela oficina.
