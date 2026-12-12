@@ -196,4 +196,39 @@ export const CONTENT: Record<SegmentId, SegmentContent> = {
     ],
     steps: ["Escolha o sistema de oficina.", "Dê o nome da sua oficina.", "Entre e cadastre os mecânicos."],
   },
+  loja: {
+    headline: "Vender é bom. Ruim é não saber o que ainda tem na loja.",
+    intro: [
+      "Caderno de vendas, estoque de cabeça e conta no fim do mês que não fecha.",
+      "O sistema para lojas registra a venda, baixa o estoque e soma o dinheiro no mesmo lugar.",
+    ],
+    journey: {
+      heading: "Caminho de uma venda",
+      ariaLabel: "Exemplo do caminho de uma venda na loja",
+      tag: "Vestido M",
+      countLabels: ["Em estoque", "No carrinho", "Vendidos", "Alertas"],
+      footnote: "Cancelou a venda? O produto volta ao estoque.",
+      stages: [
+        { label: "Cadastro", title: "Produto na prateleira", note: "Nome, preço, quantidade e estoque mínimo.", counts: [3, 0, 0, 0] },
+        { label: "Carrinho", title: "Cliente escolheu", note: "Vários produtos na mesma venda.", counts: [3, 1, 0, 0] },
+        { label: "Venda", title: "Pago no Pix", note: "O estoque baixa sozinho.", counts: [2, 0, 1, 0] },
+        { label: "Reposição", title: "Hora de repor", note: "O sino avisa quando chega no mínimo.", counts: [1, 0, 2, 1] },
+      ],
+    },
+    flowTitle: "Do cadastro ao caixa",
+    flowLead: "Três telas resolvem o dia da loja.",
+    flow: [
+      { title: "Produtos", text: "Cadastre o que você vende, com preço e quantidade.", where: "Produtos" },
+      { title: "Vendas", text: "Monte o carrinho e escolha a forma de pagamento.", where: "Vendas" },
+      { title: "Dinheiro", text: "Acompanhe o que entrou e o que saiu.", where: "Financeiro · Despesas" },
+    ],
+    modules: [
+      { name: "Vendas", text: "Carrinho, forma de pagamento, cliente e cancelamento." },
+      { name: "Produtos", text: "Estoque com custo, preço e alerta de mínimo." },
+      { name: "Clientes", text: "Nome e telefone de quem compra." },
+      { name: "Financeiro", text: "Recebimentos, despesas e resultado." },
+    ],
+    faq: [{ q: "Emite nota fiscal?", a: "Não. A emissão continua no seu emissor." }],
+    steps: ["Escolha o sistema de loja.", "Dê o nome da sua loja.", "Cadastre os produtos e venda."],
+  },
 };

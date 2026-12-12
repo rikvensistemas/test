@@ -374,10 +374,11 @@ export const EXPENSE_CATEGORY_LABELS: Record<ExpenseCategory, string> = {
 };
 
 /** Categorias de despesa que aparecem no cadastro, conforme o sistema do painel. */
-export const EXPENSE_CATEGORIES_BY_SEGMENT: Record<"locacao" | "clinica" | "oficina", ExpenseCategory[]> = {
+export const EXPENSE_CATEGORIES_BY_SEGMENT: Record<"locacao" | "clinica" | "oficina" | "loja", ExpenseCategory[]> = {
   locacao: ["energia", "internet", "lavanderia", "costureira", "funcionarios", "material", "outras"],
   clinica: ["aluguel", "energia", "internet", "funcionarios", "insumos", "marketing", "impostos", "outras"],
   oficina: ["aluguel", "energia", "internet", "funcionarios", "pecas", "insumos", "marketing", "impostos", "outras"],
+  loja: ["energia", "internet", "lavanderia", "costureira", "funcionarios", "material", "outras"],
 };
 
 export interface Expense {

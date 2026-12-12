@@ -1,3 +1,4 @@
+import { getSegment } from "../utils/segments";
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { getCurrentTenantMeta } from "../firebase/tenant";
 import { applyAccent } from "../utils/accent";
@@ -35,7 +36,8 @@ function applyTheme(theme: Theme, animate: boolean) {
   }
   root.classList.toggle("dark", theme === "dark");
   // A cor de destaque do painel é calculada por tema (mais clara no escuro).
-  applyAccent(getCurrentTenantMeta()?.accent);
+  const meta = getCurrentTenantMeta();
+  applyAccent(meta?.accent || (meta && meta.segment !== "locacao" ? getSegment(meta.segment).tone : null));
   document
     .querySelector('meta[name="theme-color"]')
     ?.setAttribute("content", theme === "dark" ? "#0B0D12" : "#F3F5F9");

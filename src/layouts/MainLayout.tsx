@@ -8,6 +8,7 @@ import { Icon, IconName } from "../components/Icon";
 import { NotificationsBell } from "../components/NotificationsBell";
 import { ThemeToggle } from "../components/ThemeToggle";
 import { TrialBanner } from "../components/TrialBanner";
+import { SegmentDecor } from "../components/SegmentDecor";
 import { useAuth } from "../hooks/useAuth";
 import { AuthService } from "../services/AuthService";
 import { ModuleKey, ROLE_LABELS } from "../types";
@@ -35,7 +36,7 @@ const NAV_ITEMS: NavItem[] = [
 
   // Locação
   { to: "/agenda", label: "Agenda", icon: "calendar", group: "Operação", moduleKey: "calendar", segments: LOC },
-  { to: "/clientes", label: "Clientes", icon: "users", group: "Operação", moduleKey: "clients", segments: [...LOC, ...OFI] },
+  { to: "/clientes", label: "Clientes", icon: "users", group: "Operação", moduleKey: "clients", segments: [...LOC, ...OFI, "loja"] },
   { to: "/estoque", label: "Estoque", icon: "package", group: "Operação", moduleKey: "products", segments: LOC },
   { to: "/pedidos", label: "Pedidos", icon: "bag", group: "Operação", moduleKey: "orders", segments: LOC },
 
@@ -51,6 +52,9 @@ const NAV_ITEMS: NavItem[] = [
   { to: "/pecas", label: "Peças", icon: "package", group: "Oficina", moduleKey: "parts", segments: OFI },
   { to: "/servicos", label: "Serviços", icon: "tag", group: "Cadastros", moduleKey: "catalog", segments: OFI },
   { to: "/mecanicos", label: "Mecânicos", icon: "wrench", group: "Cadastros", moduleKey: "staff", segments: OFI },
+
+  // Loja (o início já é a tela de vendas)
+  { to: "/pecas", label: "Produtos", icon: "package", group: "Loja", moduleKey: "parts", segments: ["loja"] },
 
   // Dinheiro
   { to: "/financeiro", label: "Financeiro", icon: "coins", group: "Dinheiro", moduleKey: "financial" },
@@ -109,6 +113,7 @@ export function MainLayout() {
 
   return (
     <div className="min-h-screen">
+      <SegmentDecor segment={segment.id} />
       {/* Fundo escurecido atrás do menu, só quando ele está aberto como gaveta */}
       {mobileOpen && (
         <div

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { AppointmentService } from "../services/AppointmentService";
 import { ServiceOrderService } from "../services/ServiceOrderService";
+import { Sale, SaleService, describeSale } from "../services/SaleService";
 import { Appointment, SegmentPayment, ServiceOrder } from "../types";
 import { SegmentId } from "../utils/segments";
 
@@ -24,7 +25,10 @@ export function useSegmentPayments(segment: SegmentId) {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [orders, setOrders] = useState<ServiceOrder[]>([]);
 
+  const [sales, setSales] = useState<Sale[]>([]);
+
   useEffect(() => {
+    if (segment === "loja") return SaleService.subscribeAll(setSales);
     if (segment === "clinica") return AppointmentService.subscribeAll(setAppointments);
     if (segment === "oficina") return ServiceOrderService.subscribeAll(setOrders);
   }, [segment]);
@@ -44,8 +48,11 @@ export function useSegmentPayments(segment: SegmentId) {
           (o.payments || []).map((p) => ({ ...p, who: o.clientName, what: `${o.number} · ${o.vehiclePlate}`, staffName: o.staffName, refId: o.id }))
         );
     }
+    if (segment === "loja") {
+      return sales.map((s) => ({ id: s.id, amount: s.total, method: s.method, date: s.date, who: s.clientName, what: describeSale(s), refId: s.id }) as ReceivedPayment);
+    }
     return [];
-  }, [segment, appointments, orders]);
+  }, [segment, appointments, orders, sales]);
 
   return { payments, appointments, orders };
 }

@@ -1,3 +1,5 @@
+import { PartService } from "../services/PartService";
+import { Part } from "../types";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
@@ -35,7 +37,18 @@ export function SegmentSearch() {
   const [open, setOpen] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
 
+  const isStore = segment.id === "loja";
+  const [products, setProducts] = useState<Part[]>([]);
+
   useEffect(() => {
+    if (isStore) {
+      const a = ClientService.subscribeAll(setClients);
+      const b = PartService.subscribeAll(setProducts);
+      return () => {
+        a();
+        b();
+      };
+    }
     if (isClinic) {
       const u1 = PatientService.subscribeAll(setPatients);
       const u2 = AppointmentService.subscribeAll(setAppointments);
@@ -52,7 +65,7 @@ export function SegmentSearch() {
       u2();
       u3();
     };
-  }, [isClinic]);
+  }, [isClinic, isStore]);
 
   useEffect(() => {
     function onClickOutside(e: MouseEvent) {
@@ -66,7 +79,12 @@ export function SegmentSearch() {
     if (term.trim().length < 2) return [];
     const q = encodeURIComponent(term.trim());
     const out: Group[] = [];
-    if (isClinic) {
+    if (isStore) {
+      out.push(
+        { label: "Produtos", hits: PartService.search(products, term).slice(0, 5).map((p) => ({ id: p.id, title: p.name, hint: `${p.quantity} un.`, to: "/pecas" })) },
+        { label: "Clientes", hits: ClientService.search(clients, term).slice(0, 5).map((c) => ({ id: c.id, title: c.fullName, hint: c.phone, to: `/clientes?buscar=${encodeURIComponent(c.fullName)}` })) }
+      );
+    } else if (isClinic) {
       if (can("patients", "view")) {
         out.push({
           label: "Pacientes",
@@ -105,7 +123,7 @@ export function SegmentSearch() {
     }
     void q;
     return out.filter((g) => g.hits.length > 0);
-  }, [term, isClinic, patients, appointments, clients, vehicles, orders, can]);
+  }, [term, isClinic, patients, appointments, clients, vehicles, orders, can, isStore, products]);
 
   function go(to: string) {
     setOpen(false);
@@ -116,7 +134,7 @@ export function SegmentSearch() {
   return (
     <div ref={boxRef} className="relative max-w-md w-full min-w-0 flex-1">
       <input
-        placeholder={isClinic ? "Pesquisar paciente ou consulta..." : "Pesquisar placa, cliente ou OS..."}
+        placeholder={isStore ? "Pesquisar produto ou cliente..." : isClinic ? "Pesquisar paciente ou consulta..." : "Pesquisar placa, cliente ou OS..."}
         value={term}
         onChange={(e) => {
           setTerm(e.target.value);

@@ -13,7 +13,7 @@ import type { IconName } from "../components/Icon";
  * decide o menu, o dashboard e quais telas existem. Painéis antigos, criados
  * antes desta divisão, não têm o campo e continuam sendo "locacao".
  */
-export type SegmentId = "locacao" | "clinica" | "oficina";
+export type SegmentId = "locacao" | "clinica" | "oficina" | "loja";
 
 export const DEFAULT_SEGMENT_ID: SegmentId = "locacao";
 
@@ -94,6 +94,22 @@ export const SEGMENTS: SegmentConfig[] = [
     serviceWord: "Serviço",
     staffWord: "Mecânico",
     tone: "#b4741a",
+  },
+  {
+    id: "loja",
+    label: "Sistema para Lojas",
+    shortLabel: "Loja",
+    audience: "Para lojinhas de roupa, joias, acessórios e presentes",
+    tagline: "Vendas no balcão, produtos em estoque e o dinheiro da loja.",
+    icon: "bag",
+    examples: ["Roupas", "Joias e semijoias", "Calçados", "Presentes"],
+    highlights: ["Venda rápida com baixa no estoque", "Alerta de estoque baixo", "Financeiro e despesas"],
+    companyPlaceholder: "Ex.: Boutique Bella",
+    signupHeadline: "Sua loja organizada, da vitrine ao caixa.",
+    clientWord: "Cliente",
+    serviceWord: "Produto",
+    staffWord: "Vendedor",
+    tone: "#b2405a",
   },
 ];
 

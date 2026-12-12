@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { BrandMark, BrandWordmark } from "../../components/BrandMark";
 import { Icon } from "../../components/Icon";
 import { ThemeToggle } from "../../components/ThemeToggle";
+import { SegmentDecor } from "../../components/SegmentDecor";
 import { useAuth } from "../../hooks/useAuth";
 import { slugify } from "../../firebase/tenant";
 import { NICHES, NicheId, getNiche } from "../../utils/niches";
@@ -125,6 +126,7 @@ export default function Signup() {
 
   return (
     <div className="min-h-screen lg:grid lg:grid-cols-[minmax(340px,0.8fr)_1.2fr]">
+      <SegmentDecor segment={segmentId} />
       {/* Lateral escura: marca e o que a pessoa recebe */}
       <aside
         className="relative hidden overflow-hidden px-10 py-12 text-white lg:flex lg:flex-col"

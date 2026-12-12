@@ -39,6 +39,7 @@ export const SEGMENT_MODULES: Record<SegmentId, ModuleKey[]> = {
   locacao: ["dashboard", "clients", "orders", "products", "financial", "reports", "contracts", "withdrawal", "settings", "cashFlow", "expenses", "calendar", "invoices"],
   clinica: ["dashboard", "patients", "appointments", "records", "catalog", "staff", "financial", "expenses", "settings"],
   oficina: ["dashboard", "clients", "vehicles", "serviceOrders", "parts", "catalog", "staff", "financial", "expenses", "settings"],
+  loja: ["dashboard", "clients", "serviceOrders", "parts", "financial", "expenses", "settings"],
 };
 
 export const ALL_ACTIONS: PermissionAction[] = ["view", "create", "edit", "delete", "print", "downloadPdf", "sendEmail"];
@@ -66,7 +67,7 @@ export function defaultSellerPermissions(segment: SegmentId = "locacao"): Permis
     return perms;
   }
 
-  if (segment === "oficina") {
+  if (segment === "oficina" || segment === "loja") {
     (["dashboard", "clients", "vehicles", "serviceOrders", "parts"] as ModuleKey[]).forEach((m) => (perms[m] = { ...full }));
     perms.catalog = { view: true };
     perms.staff = { view: true };

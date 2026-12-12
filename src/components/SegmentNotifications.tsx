@@ -28,7 +28,7 @@ export function SegmentNotifications() {
   const boxRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (segment.id !== "oficina") return;
+    if (segment.id !== "oficina" && segment.id !== "loja") return;
     return PartService.subscribeAll(setParts);
   }, [segment.id]);
 
