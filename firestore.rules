@@ -155,7 +155,8 @@ service cloud.firestore {
       allow create: if isSignedIn()
         && tid.matches('^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$')
         && tid != 'rikven'
-        && request.resource.data.keys().hasOnly(['panelName', 'niche', 'ownerUid', 'plan', 'trialEndsAt', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['panelName', 'segment', 'niche', 'ownerUid', 'plan', 'trialEndsAt', 'createdAt'])
+        && request.resource.data.segment in ['locacao', 'clinica', 'oficina']
         && request.resource.data.ownerUid == request.auth.uid
         && request.resource.data.plan == 'trial'
         && request.resource.data.panelName is string
@@ -235,6 +236,36 @@ service cloud.firestore {
       match /customerCredits/{id} { allow read, write: if tMember(tid); }
       match /calendarEvents/{id} { allow read, write: if tMember(tid); }
       match /invoices/{id} { allow read, write: if tMember(tid); }
+
+      // ---------------------------------------------------------------
+      // SISTEMA PARA CLÍNICAS
+      // ---------------------------------------------------------------
+      match /patients/{id} { allow read, write: if tMember(tid); }
+      match /appointments/{id} {
+        allow read, create, update: if tMember(tid);
+        allow delete: if tManagerOrAdmin(tid);
+      }
+      // Prontuário é dado de saúde: ninguém edita ou apaga sem ser gerente/admin.
+      // (A tela também esconde o módulo de quem não tem a permissão "Prontuário".)
+      match /medicalRecords/{id} {
+        allow read, create: if tMember(tid);
+        allow update, delete: if tManagerOrAdmin(tid);
+      }
+
+      // ---------------------------------------------------------------
+      // SISTEMA PARA OFICINAS
+      // ---------------------------------------------------------------
+      match /vehicles/{id} { allow read, write: if tMember(tid); }
+      match /parts/{id} { allow read, write: if tMember(tid); }
+      match /serviceOrders/{id} {
+        allow read, create: if tMember(tid);
+        allow update: if tMember(tid) && (request.resource.data.status != 'cancelado' || tManagerOrAdmin(tid));
+        allow delete: if tAdmin(tid);
+      }
+
+      // Cadastros usados pela clínica e pela oficina.
+      match /staff/{id} { allow read, write: if tMember(tid); }
+      match /services/{id} { allow read, write: if tMember(tid); }
     }
 
     // Liga cada usuário ao seu painel. Cada pessoa só lê o PRÓPRIO registro.

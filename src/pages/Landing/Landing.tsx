@@ -5,12 +5,14 @@ import { Icon, IconName } from "../../components/Icon";
 import { ThemeToggle } from "../../components/ThemeToggle";
 import { useAuth } from "../../hooks/useAuth";
 import { NICHES, NicheId, getNiche } from "../../utils/niches";
+import { SEGMENTS, SegmentId, getSegment } from "../../utils/segments";
 import { TRIAL_DAYS } from "../../services/TenantService";
+import { CONTENT, COMMON_FAQ, Journey } from "./landingContent";
 
 /* ==========================================================================
-   Página inicial — apresenta o sistema, conta o projeto e leva ao teste grátis.
-   O destaque visual é o "quadro do ciclo da peça" no topo: é exatamente o
-   caminho que o sistema organiza (da reserva até voltar ao estoque).
+   Página inicial — primeiro a pessoa escolhe QUAL sistema precisa (locação,
+   clínica ou oficina). Dali em diante a página mostra só o conteúdo do
+   sistema escolhido e leva direto ao cadastro dele (/criar-painel?sistema=...).
    ========================================================================== */
 
 function scrollToId(id: string) {
@@ -21,63 +23,15 @@ function scrollToId(id: string) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Quadro do ciclo da peça                                             */
+/* Quadro do caminho (peça / consulta / ordem de serviço)              */
 /* ------------------------------------------------------------------ */
 
-interface Stage {
-  label: string;
-  title: string;
-  note: string;
-  /** Números ilustrativos do estoque naquele momento. */
-  counts: [number, number, number, number];
-}
-
-const STAGES: Stage[] = [
-  {
-    label: "Reserva",
-    title: "Reservada para 14 de março",
-    note: "O sistema confere as datas e avisa se outro pedido já usa a peça no mesmo período.",
-    counts: [17, 5, 6, 2],
-  },
-  {
-    label: "Separação",
-    title: "Na lista de separação de sexta",
-    note: "A equipe imprime a lista do dia e separa cada peça por pedido, sem planilha.",
-    counts: [17, 5, 6, 2],
-  },
-  {
-    label: "Retirada",
-    title: "Saiu com o cliente",
-    note: "Contrato e documento de retirada saem em PDF, já com os dados da sua empresa.",
-    counts: [17, 4, 7, 2],
-  },
-  {
-    label: "Em uso",
-    title: "Em uso até a devolução",
-    note: "O estoque marca a peça como alugada e a agenda mostra quando ela volta.",
-    counts: [17, 4, 7, 2],
-  },
-  {
-    label: "Devolução",
-    title: "Voltou para a loja",
-    note: "Você confere o item e dá baixa. Pagamento em aberto continua visível no pedido.",
-    counts: [17, 4, 6, 3],
-  },
-  {
-    label: "Revisão",
-    title: "Em lavanderia ou manutenção",
-    note: "A peça fica fora das reservas até você liberar. Depois, volta ao estoque.",
-    counts: [18, 4, 6, 2],
-  },
-];
-
-const COUNT_LABELS = ["Disponíveis", "Reservadas", "Em uso", "Em revisão"];
-
-function LifecycleBoard() {
+function JourneyBoard({ journey }: { journey: Journey }) {
   const [index, setIndex] = useState(1);
   const [paused, setPaused] = useState(false);
   const resumeTimer = useRef<number | null>(null);
   const reduceMotion = useRef(false);
+  const { stages, countLabels } = journey;
 
   useEffect(() => {
     reduceMotion.current = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -85,9 +39,9 @@ function LifecycleBoard() {
 
   useEffect(() => {
     if (paused || reduceMotion.current) return;
-    const id = window.setInterval(() => setIndex((i) => (i + 1) % STAGES.length), 3200);
+    const id = window.setInterval(() => setIndex((i) => (i + 1) % stages.length), 3200);
     return () => window.clearInterval(id);
-  }, [paused]);
+  }, [paused, stages.length]);
 
   useEffect(
     () => () => {
@@ -103,41 +57,37 @@ function LifecycleBoard() {
     resumeTimer.current = window.setTimeout(() => setPaused(false), 9000);
   }
 
-  const stage = STAGES[index];
-  const last = STAGES.length - 1;
+  const stage = stages[index];
+  const last = stages.length - 1;
   const pct = (index / last) * 100;
 
   return (
     <figure
       className="relative overflow-hidden rounded-3xl border border-white/10 p-5 sm:p-7 text-white shadow-pop"
       style={{ background: "radial-gradient(120% 130% at 85% 0%, #1d2330 0%, #0c0e13 62%)" }}
-      aria-label="Exemplo do caminho de uma peça dentro da locadora"
+      aria-label={journey.ariaLabel}
     >
-      {/* malha discreta de fundo */}
       <div
         className="pointer-events-none absolute inset-0 opacity-[0.07]"
         style={{
-          backgroundImage:
-            "linear-gradient(rgb(255 255 255) 1px, transparent 1px), linear-gradient(90deg, rgb(255 255 255) 1px, transparent 1px)",
+          backgroundImage: "linear-gradient(rgb(255 255 255) 1px, transparent 1px), linear-gradient(90deg, rgb(255 255 255) 1px, transparent 1px)",
           backgroundSize: "34px 34px",
         }}
       />
 
       <div className="relative">
         <div className="flex items-center justify-between gap-3 text-xs text-white/55">
-          <span className="font-semibold text-white/80">Caminho de uma peça</span>
+          <span className="font-semibold text-white/80">{journey.heading}</span>
           <span>Exemplo ilustrativo</span>
         </div>
 
-        {/* Trilho */}
         <div className="relative mt-12 mb-5 px-3">
-          {/* etiqueta da peça: desliza pelo trilho */}
           <div
             className="absolute -top-11 z-10 w-0 transition-[left] duration-[900ms] ease-[cubic-bezier(.65,0,.25,1)] motion-reduce:transition-none"
             style={{ left: `calc(12px + (100% - 24px) * ${pct / 100})` }}
           >
             <div className="relative w-max -translate-x-1/2 whitespace-nowrap rounded-lg bg-champagne px-2.5 py-1 text-[11px] font-extrabold tracking-wide text-[#1a1408] shadow-[0_8px_18px_-8px_rgb(0_0_0/0.8)]">
-              Peça nº 0142
+              {journey.tag}
               <span className="absolute left-1/2 top-full -translate-x-1/2 border-x-[6px] border-t-[7px] border-x-transparent border-t-champagne" />
             </div>
           </div>
@@ -149,7 +99,7 @@ function LifecycleBoard() {
           />
 
           <ol className="relative flex justify-between">
-            {STAGES.map((s, i) => {
+            {stages.map((s, i) => {
               const done = i < index;
               const current = i === index;
               return (
@@ -169,11 +119,7 @@ function LifecycleBoard() {
                   >
                     {done ? <Icon name="check" size={12} /> : <span className="h-1.5 w-1.5 rounded-full bg-current" />}
                   </button>
-                  <span
-                    className={`mt-2 hidden w-[74px] text-center text-[11px] font-semibold leading-tight sm:block ${
-                      current ? "text-white" : "text-white/45"
-                    }`}
-                  >
+                  <span className={`mt-2 hidden w-[74px] text-center text-[11px] font-semibold leading-tight sm:block ${current ? "text-white" : "text-white/45"}`}>
                     {s.label}
                   </span>
                 </li>
@@ -182,25 +128,22 @@ function LifecycleBoard() {
           </ol>
         </div>
 
-        {/* Texto da etapa atual */}
         <div className="min-h-[104px] sm:min-h-[92px]" aria-live="polite">
           <p className="text-[11px] font-semibold text-steel-soft sm:hidden">{stage.label}</p>
           <p className="font-marca text-xl font-bold leading-snug sm:text-2xl">{stage.title}</p>
           <p className="mt-1.5 max-w-md text-sm leading-relaxed text-white/60">{stage.note}</p>
         </div>
 
-        {/* Volta ao estoque */}
         <div className="mt-4 flex items-center gap-2 text-[11px] text-white/45">
           <Icon name="refresh" size={13} />
-          <span>Depois da revisão, a peça volta ao estoque e pode ser reservada de novo.</span>
+          <span>{journey.footnote}</span>
         </div>
 
-        {/* Estoque */}
         <dl className="mt-5 grid grid-cols-4 gap-2 border-t border-white/10 pt-4">
-          {STAGES[index].counts.map((n, i) => (
-            <div key={COUNT_LABELS[i]}>
+          {stage.counts.map((n, i) => (
+            <div key={countLabels[i]}>
               <dd className="font-marca text-2xl font-bold tabular-nums leading-none sm:text-3xl">{n}</dd>
-              <dt className="mt-1 text-[10px] leading-tight text-white/50 sm:text-[11px]">{COUNT_LABELS[i]}</dt>
+              <dt className="mt-1 text-[10px] leading-tight text-white/50 sm:text-[11px]">{countLabels[i]}</dt>
             </div>
           ))}
         </dl>
@@ -210,85 +153,37 @@ function LifecycleBoard() {
 }
 
 /* ------------------------------------------------------------------ */
-/* Conteúdo                                                            */
-/* ------------------------------------------------------------------ */
-
-const FLOW: { title: string; text: string; where: string }[] = [
-  {
-    title: "Orçamento e reserva",
-    text: "O pedido já nasce com as datas de prova, retirada, evento e devolução. Se a peça estiver comprometida no período, o sistema mostra qual pedido está em conflito antes de você prometer ao cliente.",
-    where: "Pedidos · Estoque",
-  },
-  {
-    title: "Separação",
-    text: "A lista de separação reúne o que precisa sair em cada dia, por pedido, e pode ser impressa ou exportada em PDF e Excel.",
-    where: "Lista de separação",
-  },
-  {
-    title: "Retirada e contrato",
-    text: "Contrato, documento de retirada e pedido interno saem em PDF com o modelo e os dados da sua empresa. Pagamentos parciais ficam registrados no pedido.",
-    where: "Documentos · Financeiro",
-  },
-  {
-    title: "Devolução",
-    text: "O painel mostra o que volta hoje, o que está atrasado e quanto ainda falta receber de cada pedido.",
-    where: "Dashboard · Agenda",
-  },
-  {
-    title: "Revisão e volta ao estoque",
-    text: "Lavanderia, manutenção ou indisponível: cada situação tira a peça das reservas até você liberar. O estoque se ajusta sozinho conforme o status do pedido muda.",
-    where: "Estoque",
-  },
-];
-
-const MODULES: { name: string; text: string }[] = [
-  { name: "Pedidos", text: "Locação e venda, número sequencial, vários pagamentos, desconto, acréscimo e crédito do cliente. Cancelar exige aprovação de administrador ou gerente." },
-  { name: "Estoque", text: "Quantidade por status, fotos, código interno, componentes de um mesmo produto e disponibilidade calculada por período." },
-  { name: "Agenda", text: "Retiradas, devoluções e eventos próprios no mesmo calendário, puxados direto dos pedidos." },
-  { name: "Clientes", text: "Cadastro completo, histórico de pedidos e crédito disponível para usar em compras futuras." },
-  { name: "Dinheiro", text: "Financeiro, caixa diário, despesas e relatórios com gráficos e filtros por período. Controle de nota fiscal por pedido." },
-  { name: "Equipe", text: "Cada funcionário entra com seu usuário e vê só o que você liberar, módulo por módulo e ação por ação." },
-  { name: "Segurança", text: "Log de tudo o que cada pessoa faz, cópia de segurança do banco de dados e uso tranquilo no celular." },
-];
-
-const FAQ: { q: string; a: string }[] = [
-  {
-    q: "Os dados da minha empresa ficam misturados com os de outras?",
-    a: "Não. Cada painel tem o seu próprio espaço no banco de dados. Clientes, pedidos, estoque e financeiro de uma empresa nunca aparecem em outro painel, e as regras do banco bloqueiam esse acesso no servidor.",
-  },
-  {
-    q: "Quem administra o painel?",
-    a: "Você. A conta criada no teste já é administradora: cria funcionários, define o que cada um acessa, muda o nome do painel e a cor, e edita contratos e dados da empresa.",
-  },
-  {
-    q: "Preciso instalar alguma coisa?",
-    a: "Não. O sistema roda no navegador, no computador ou no celular, e você entra com o código da empresa, seu usuário e sua senha.",
-  },
-  {
-    q: "Posso mudar o nicho depois de criar o painel?",
-    a: "O nicho define o ponto de partida: categorias de cliente, sugestões de produto e recursos como prova e medidas. Tudo o que você cadastrar continua seu e pode ser reorganizado do seu jeito.",
-  },
-];
-
-/* ------------------------------------------------------------------ */
 /* Página                                                              */
 /* ------------------------------------------------------------------ */
 
 export default function Landing() {
   const navigate = useNavigate();
   const { isAuthenticated } = useAuth();
+  const [segmentId, setSegmentId] = useState<SegmentId>("locacao");
   const [nicheId, setNicheId] = useState<NicheId>("trajes");
+
+  const segment = getSegment(segmentId);
+  const content = CONTENT[segmentId];
   const niche = getNiche(nicheId);
 
   useEffect(() => {
     const previous = document.title;
-    document.title = "RIKVEN Sistemas | Sistema de gestão para locação";
+    document.title = "RIKVEN Sistemas | Sistemas de gestão para locação, clínicas e oficinas";
     return () => {
       document.title = previous;
     };
   }, []);
 
-  const startTrial = () => navigate("/criar-painel");
+  const start = (id: SegmentId = segmentId) => navigate(`/criar-painel?sistema=${id}`);
+
+  /** Escolhe o sistema e leva a pessoa para a parte da página dele. */
+  function choose(id: SegmentId) {
+    setSegmentId(id);
+    // espera a página trocar o conteúdo antes de rolar
+    window.setTimeout(() => scrollToId("sistema"), 30);
+  }
+
+  const faq = [...content.faq, ...COMMON_FAQ];
 
   return (
     <div className="min-h-screen text-mist-100">
@@ -302,17 +197,13 @@ export default function Landing() {
 
           <nav className="ml-4 hidden items-center gap-1 lg:flex" aria-label="Seções">
             {[
-              ["projeto", "O projeto"],
+              ["sistemas", "Sistemas"],
+              ["sistema", segment.shortLabel],
               ["fluxo", "Como funciona"],
               ["modulos", "Módulos"],
-              ["nichos", "Nichos"],
               ["perguntas", "Perguntas"],
             ].map(([id, label]) => (
-              <button
-                key={id}
-                onClick={() => scrollToId(id)}
-                className="rounded-lg px-3 py-2 text-sm font-medium text-mist-500 transition-colors hover:bg-ink-700 hover:text-mist-100"
-              >
+              <button key={id} onClick={() => scrollToId(id)} className="rounded-lg px-3 py-2 text-sm font-medium text-mist-500 transition-colors hover:bg-ink-700 hover:text-mist-100">
                 {label}
               </button>
             ))}
@@ -340,57 +231,115 @@ export default function Landing() {
       </header>
 
       <main>
-        {/* ----------------------------- Hero ----------------------------- */}
-        <section className="relative overflow-hidden">
+        {/* ----------------------- Hero: escolha do sistema ----------------------- */}
+        <section id="sistemas" className="relative scroll-mt-20 overflow-hidden">
           <div className="dots-bg pointer-events-none absolute inset-0 opacity-70" />
-          <div className="relative mx-auto grid max-w-6xl items-center gap-10 px-4 pb-16 pt-12 sm:px-6 sm:pt-16 lg:grid-cols-[1.05fr_1fr] lg:gap-14 lg:pb-24 lg:pt-20">
-            <div>
-              <h1 className="font-marca text-[2.4rem] font-extrabold leading-[1.04] tracking-tight sm:text-5xl lg:text-[3.6rem]">
-                Cada peça sabe onde está e quando volta.
+          <div className="relative mx-auto max-w-6xl px-4 pb-16 pt-12 sm:px-6 sm:pt-16 lg:pb-24 lg:pt-20">
+            <div className="max-w-3xl">
+              <p className="text-sm font-bold uppercase tracking-[0.14em] text-steel">Um ERP, três sistemas</p>
+              <h1 className="mt-3 font-marca text-[2.4rem] font-extrabold leading-[1.04] tracking-tight sm:text-5xl lg:text-[3.6rem]">
+                Qual sistema o seu negócio precisa?
               </h1>
-              <p className="mt-5 max-w-xl text-base leading-relaxed text-mist-300 sm:text-lg">
-                Sistema de gestão para locadoras. Pedido, estoque, agenda, caixa e a logística interna da loja num painel só
-                seu, sem planilha e sem conflito de datas.
-              </p>
-
-              <div className="mt-8 flex flex-wrap items-center gap-3">
-                <button onClick={startTrial} className="btn-primary !px-6 !py-3 text-base">
-                  Começar teste grátis
-                  <Icon name="arrowRight" size={18} />
-                </button>
-                <button onClick={() => scrollToId("fluxo")} className="btn-secondary !px-5 !py-3 text-base">
-                  Ver como funciona
-                </button>
-              </div>
-              <p className="mt-4 text-sm text-mist-500">
-                {TRIAL_DAYS} dias grátis, sem cartão. Seu painel fica pronto em poucos minutos e você já entra como administrador.
+              <p className="mt-5 max-w-2xl text-base leading-relaxed text-mist-300 sm:text-lg">
+                Escolha o seu tipo de negócio e entre direto no sistema feito para ele. Cada um já vem com as telas, os cadastros e o financeiro certos, em um painel só seu.
               </p>
             </div>
 
-            <LifecycleBoard />
+            <div className="mt-10 grid gap-5 lg:grid-cols-3" role="list">
+              {SEGMENTS.map((s) => {
+                const active = s.id === segmentId;
+                return (
+                  <article
+                    key={s.id}
+                    role="listitem"
+                    className={`card flex flex-col overflow-hidden p-6 ${active ? "!border-steel/60 shadow-pop" : ""}`}
+                    style={{ borderTop: `4px solid ${s.tone}` }}
+                  >
+                    <span className="icon-chip !h-12 !w-12 text-white" style={{ background: s.tone }}>
+                      <Icon name={s.icon} size={24} />
+                    </span>
+                    <h2 className="mt-4 font-marca text-2xl font-bold leading-tight">{s.label}</h2>
+                    <p className="mt-1 text-sm font-semibold text-mist-300">{s.audience}</p>
+                    <p className="mt-3 text-[15px] leading-relaxed text-mist-500">{s.tagline}</p>
+
+                    <ul className="mt-4 space-y-2 text-sm text-mist-300">
+                      {s.highlights.map((h) => (
+                        <li key={h} className="flex gap-2.5">
+                          <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-steel/15 text-steel">
+                            <Icon name="check" size={12} />
+                          </span>
+                          {h}
+                        </li>
+                      ))}
+                    </ul>
+
+                    <p className="mt-4 text-xs text-mist-500">Ex.: {s.examples.join(" · ")}</p>
+
+                    <div className="mt-auto flex flex-wrap gap-2 pt-6">
+                      <button onClick={() => start(s.id)} className="btn-primary !px-4 !py-2.5">
+                        Criar painel grátis
+                        <Icon name="arrowRight" size={16} />
+                      </button>
+                      <button onClick={() => choose(s.id)} className="btn-secondary !px-4 !py-2.5" aria-label={`Ver detalhes do ${s.label}`}>
+                        Ver detalhes
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+
+            <p className="mt-6 text-sm text-mist-500">
+              {TRIAL_DAYS} dias grátis, sem cartão. Seu painel fica pronto em poucos minutos e você já entra como administrador.
+            </p>
           </div>
         </section>
 
-        {/* ----------------------------- Projeto ----------------------------- */}
-        <section id="projeto" className="scroll-mt-20 border-y border-ink-600/70 bg-ink-800/60">
-          <div className="mx-auto grid max-w-6xl gap-10 px-4 py-16 sm:px-6 lg:grid-cols-[1fr_1.1fr] lg:gap-16 lg:py-24">
-            <h2 className="font-marca text-3xl font-bold leading-tight tracking-tight sm:text-4xl">
-              Alugar é a parte fácil. Operar a locação todo dia é o que cansa.
-            </h2>
-            <div className="space-y-5 text-base leading-relaxed text-mist-300">
-              <p>
-                O contrato e o pagamento todo mundo resolve. O difícil é saber, em qualquer manhã, o que está reservado, o
-                que sai hoje, o que volta, o que está na lavanderia e o que ainda pode ser prometido para a próxima data.
-              </p>
-              <p>
-                O RIKVEN Sistemas foi construído para a área de locação com esse foco: processos logísticos internos bem
-                organizados, do orçamento à devolução, com uma única fonte de informação para a equipe inteira. Quando o
-                status de um pedido muda, o estoque, a agenda e o financeiro acompanham.
-              </p>
-              <p>
-                Agora o sistema pode ser usado por outras locadoras. Cada empresa cria o seu painel, escolhe o nicho em que
-                trabalha e organiza tudo do seu jeito, sem interferir nos dados de ninguém.
-              </p>
+        {/* ----------------------- Detalhes do sistema escolhido ----------------------- */}
+        <section id="sistema" className="scroll-mt-20 border-y border-ink-600/70 bg-ink-800/60">
+          <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 lg:py-20">
+            <div role="tablist" aria-label="Sistema" className="mb-10 flex flex-wrap gap-2">
+              {SEGMENTS.map((s) => {
+                const active = s.id === segmentId;
+                return (
+                  <button
+                    key={s.id}
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setSegmentId(s.id)}
+                    className={`flex items-center gap-2.5 rounded-xl border px-4 py-2.5 text-sm font-semibold transition-colors ${
+                      active ? "border-steel bg-steel/10 text-mist-100" : "border-ink-600 bg-ink-800 text-mist-300 hover:border-ink-500 hover:bg-ink-700"
+                    }`}
+                  >
+                    <span className={`icon-chip !h-8 !w-8 ${active ? "bg-steel text-white" : "bg-ink-700 text-mist-500"}`}>
+                      <Icon name={s.icon} size={16} />
+                    </span>
+                    {s.shortLabel}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="grid items-center gap-10 lg:grid-cols-[1fr_1.05fr] lg:gap-14">
+              <div role="tabpanel" aria-label={segment.label}>
+                <h2 className="font-marca text-3xl font-bold leading-tight tracking-tight sm:text-4xl">{content.headline}</h2>
+                <div className="mt-5 space-y-4 text-base leading-relaxed text-mist-300">
+                  {content.intro.map((p) => (
+                    <p key={p}>{p}</p>
+                  ))}
+                </div>
+                <div className="mt-8 flex flex-wrap items-center gap-3">
+                  <button onClick={() => start()} className="btn-primary !px-6 !py-3 text-base">
+                    Começar com o sistema de {segment.shortLabel.toLowerCase()}
+                    <Icon name="arrowRight" size={18} />
+                  </button>
+                  <button onClick={() => scrollToId("fluxo")} className="btn-secondary !px-5 !py-3 text-base">
+                    Ver como funciona
+                  </button>
+                </div>
+              </div>
+
+              <JourneyBoard key={segmentId} journey={content.journey} />
             </div>
           </div>
         </section>
@@ -399,17 +348,14 @@ export default function Landing() {
         <section id="fluxo" className="scroll-mt-20">
           <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:py-24">
             <div className="max-w-2xl">
-              <h2 className="font-marca text-3xl font-bold tracking-tight sm:text-4xl">O caminho da peça, do pedido ao estoque</h2>
-              <p className="mt-3 text-mist-500">
-                Cada etapa tem seu lugar no sistema. Ninguém precisa perguntar no grupo da equipe onde a peça está.
-              </p>
+              <h2 className="font-marca text-3xl font-bold tracking-tight sm:text-4xl">{content.flowTitle}</h2>
+              <p className="mt-3 text-mist-500">{content.flowLead}</p>
             </div>
 
             <ol className="relative mt-12 space-y-0">
-              {FLOW.map((step, i) => (
+              {content.flow.map((step, i) => (
                 <li key={step.title} className="relative grid gap-x-8 gap-y-2 pb-10 pl-12 last:pb-0 md:grid-cols-[1fr_1.5fr] md:pl-16">
-                  {/* fio do ciclo */}
-                  {i < FLOW.length - 1 && <span className="absolute left-[15px] top-9 bottom-0 w-px bg-ink-500 md:left-[23px]" />}
+                  {i < content.flow.length - 1 && <span className="absolute left-[15px] top-9 bottom-0 w-px bg-ink-500 md:left-[23px]" />}
                   <span className="absolute left-0 top-0 flex h-8 w-8 items-center justify-center rounded-full border border-steel/50 bg-steel/10 text-sm font-extrabold text-steel md:h-12 md:w-12 md:text-base">
                     {i + 1}
                   </span>
@@ -429,13 +375,11 @@ export default function Landing() {
           <div className="mx-auto grid max-w-6xl gap-10 px-4 py-16 sm:px-6 lg:grid-cols-[0.8fr_1.4fr] lg:gap-16 lg:py-24">
             <div>
               <h2 className="font-marca text-3xl font-bold tracking-tight sm:text-4xl">O que vem no painel</h2>
-              <p className="mt-3 max-w-sm text-mist-500">
-                Tudo que a rotina de uma locadora usa, já ligado entre si desde o primeiro acesso.
-              </p>
+              <p className="mt-3 max-w-sm text-mist-500">Tudo que a rotina do seu negócio usa, já ligado entre si desde o primeiro acesso.</p>
             </div>
             <dl className="divide-y divide-ink-600">
-              {MODULES.map((m) => (
-                <div key={m.name} className="grid gap-1 py-4 first:pt-0 sm:grid-cols-[150px_1fr] sm:gap-6">
+              {content.modules.map((m) => (
+                <div key={m.name} className="grid gap-1 py-4 first:pt-0 sm:grid-cols-[170px_1fr] sm:gap-6">
                   <dt className="font-marca text-lg font-bold">{m.name}</dt>
                   <dd className="text-[15px] leading-relaxed text-mist-300">{m.text}</dd>
                 </div>
@@ -444,27 +388,80 @@ export default function Landing() {
           </div>
         </section>
 
+        {/* ----------------------------- Nichos (só locação) ----------------------------- */}
+        {segmentId === "locacao" && (
+          <section id="nichos" className="scroll-mt-20">
+            <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:py-24">
+              <div className="max-w-2xl">
+                <h2 className="font-marca text-3xl font-bold tracking-tight sm:text-4xl">Escolha o seu nicho de locação e comece com tudo no lugar</h2>
+                <p className="mt-3 text-mist-500">O nicho prepara as categorias e os recursos do painel. Depois você ajusta como quiser.</p>
+              </div>
+
+              <div className="mt-10 grid gap-6 lg:grid-cols-[320px_1fr]">
+                <div role="tablist" aria-label="Nichos" className="flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible">
+                  {NICHES.map((n) => {
+                    const active = n.id === nicheId;
+                    return (
+                      <button
+                        key={n.id}
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() => setNicheId(n.id)}
+                        className={`flex shrink-0 items-center gap-3 rounded-xl border px-4 py-3 text-left text-sm font-semibold transition-colors ${
+                          active ? "border-steel bg-steel/10 text-mist-100" : "border-ink-600 bg-ink-800 text-mist-300 hover:border-ink-500 hover:bg-ink-700"
+                        }`}
+                      >
+                        <span className={`icon-chip ${active ? "bg-steel text-white" : "bg-ink-700 text-mist-500"}`}>
+                          <Icon name={n.icon} size={17} />
+                        </span>
+                        <span className="whitespace-nowrap lg:whitespace-normal">{n.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div role="tabpanel" className="card p-6 sm:p-8">
+                  <h3 className="font-marca text-2xl font-bold">{niche.label}</h3>
+                  <p className="mt-1 text-mist-500">{niche.tagline}</p>
+
+                  <div className="mt-6 grid gap-6 sm:grid-cols-2">
+                    <div>
+                      <p className="text-sm font-bold text-mist-100">Já vem sugerido nos produtos</p>
+                      <p className="mt-2 text-sm leading-relaxed text-mist-300">{niche.productTypes.length ? niche.productTypes.join(", ") : "Você cria os seus tipos e categorias."}</p>
+                    </div>
+                    <div>
+                      <p className="text-sm font-bold text-mist-100">Categorias de cliente no pedido</p>
+                      <p className="mt-2 text-sm leading-relaxed text-mist-300">{niche.clientCategories.map((c) => c.label).join(", ")}</p>
+                    </div>
+                    <div className="sm:col-span-2">
+                      <p className="text-sm font-bold text-mist-100">Recursos do nicho</p>
+                      <p className="mt-2 text-sm leading-relaxed text-mist-300">
+                        {niche.features.fittings && niche.features.measures
+                          ? "Data de prova no pedido, medidas das peças e guia de medidas para a equipe."
+                          : "Pedido direto, sem etapa de prova ou medidas: retirada, devolução e disponibilidade por período."}
+                      </p>
+                    </div>
+                  </div>
+
+                  <button onClick={() => navigate(`/criar-painel?sistema=locacao&nicho=${niche.id}`)} className="btn-primary mt-8 !px-5 !py-2.5">
+                    Começar com este nicho
+                    <Icon name="arrowRight" size={16} />
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+        )}
+
         {/* ----------------------------- Isolamento ----------------------------- */}
         <section className="mx-auto grid max-w-6xl items-center gap-12 px-4 py-16 sm:px-6 lg:grid-cols-2 lg:gap-16 lg:py-24">
           <div>
             <h2 className="font-marca text-3xl font-bold tracking-tight sm:text-4xl">Seu painel, seus dados, suas regras</h2>
             <ul className="mt-8 space-y-6">
               {[
-                {
-                  icon: "shield" as IconName,
-                  title: "Dados separados por empresa",
-                  text: "Cada painel usa só o seu espaço no banco. O que acontece no painel de outra locadora não toca no seu, nem no processamento nem nos dados.",
-                },
-                {
-                  icon: "settings" as IconName,
-                  title: "Você é o administrador",
-                  text: "Renomeie o painel com o nome da sua empresa, escolha a cor, cadastre a equipe e libere o acesso de cada pessoa.",
-                },
-                {
-                  icon: "users" as IconName,
-                  title: "Equipe com permissões",
-                  text: "Vendedor vê pedidos e clientes. Financeiro e configurações ficam com quem você decidir.",
-                },
+                { icon: "shield" as IconName, title: "Dados separados por empresa", text: "Cada painel usa só o seu espaço no banco. O que acontece no painel de outra empresa não toca no seu, nem no processamento nem nos dados." },
+                { icon: "settings" as IconName, title: "Você é o administrador", text: "Renomeie o painel com o nome da sua empresa, escolha a cor, cadastre a equipe e libere o acesso de cada pessoa." },
+                { icon: "users" as IconName, title: "Equipe com permissões", text: "Cada funcionário vê só o que você liberar. Financeiro, configurações e, na clínica, o prontuário, ficam com quem você decidir." },
               ].map((item) => (
                 <li key={item.title} className="flex gap-4">
                   <span className="icon-chip mt-0.5 !h-10 !w-10 bg-steel/10 text-steel">
@@ -479,12 +476,11 @@ export default function Landing() {
             </ul>
           </div>
 
-          {/* dois painéis lado a lado, separados */}
           <div className="relative" aria-hidden="true">
             <div className="grid grid-cols-[1fr_auto_1fr] items-stretch gap-3">
               {[
-                { name: "Locadora Aurora", code: "aurora", rows: ["Pedidos", "Clientes", "Estoque"] },
-                { name: "Casa de Festas Lume", code: "lume", rows: ["Pedidos", "Clientes", "Estoque"] },
+                { name: "Clínica Vida", code: "clinica-vida", rows: ["Agenda", "Pacientes", "Financeiro"] },
+                { name: "Auto Center Silva", code: "auto-silva", rows: ["Ordens de serviço", "Veículos", "Financeiro"] },
               ].map((p, i) => (
                 <React.Fragment key={p.code}>
                   {i === 1 && (
@@ -514,115 +510,48 @@ export default function Landing() {
           </div>
         </section>
 
-        {/* ----------------------------- Nichos ----------------------------- */}
-        <section id="nichos" className="scroll-mt-20 border-y border-ink-600/70 bg-ink-800/60">
-          <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:py-24">
-            <div className="max-w-2xl">
-              <h2 className="font-marca text-3xl font-bold tracking-tight sm:text-4xl">Escolha o seu nicho e comece com tudo no lugar</h2>
-              <p className="mt-3 text-mist-500">
-                O nicho prepara as categorias e os recursos do painel. Depois você ajusta como quiser.
-              </p>
-            </div>
-
-            <div className="mt-10 grid gap-6 lg:grid-cols-[320px_1fr]">
-              <div role="tablist" aria-label="Nichos" className="flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible">
-                {NICHES.map((n) => {
-                  const active = n.id === nicheId;
-                  return (
-                    <button
-                      key={n.id}
-                      role="tab"
-                      aria-selected={active}
-                      onClick={() => setNicheId(n.id)}
-                      className={`flex shrink-0 items-center gap-3 rounded-xl border px-4 py-3 text-left text-sm font-semibold transition-colors ${
-                        active
-                          ? "border-steel bg-steel/10 text-mist-100"
-                          : "border-ink-600 bg-ink-800 text-mist-300 hover:border-ink-500 hover:bg-ink-700"
-                      }`}
-                    >
-                      <span className={`icon-chip ${active ? "bg-steel text-white" : "bg-ink-700 text-mist-500"}`}>
-                        <Icon name={n.icon} size={17} />
-                      </span>
-                      <span className="whitespace-nowrap lg:whitespace-normal">{n.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div role="tabpanel" className="card p-6 sm:p-8">
-                <h3 className="font-marca text-2xl font-bold">{niche.label}</h3>
-                <p className="mt-1 text-mist-500">{niche.tagline}</p>
-
-                <div className="mt-6 grid gap-6 sm:grid-cols-2">
-                  <div>
-                    <p className="text-sm font-bold text-mist-100">Já vem sugerido nos produtos</p>
-                    <p className="mt-2 text-sm leading-relaxed text-mist-300">
-                      {niche.productTypes.length ? niche.productTypes.join(", ") : "Você cria os seus tipos e categorias."}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-sm font-bold text-mist-100">Categorias de cliente no pedido</p>
-                    <p className="mt-2 text-sm leading-relaxed text-mist-300">{niche.clientCategories.map((c) => c.label).join(", ")}</p>
-                  </div>
-                  <div className="sm:col-span-2">
-                    <p className="text-sm font-bold text-mist-100">Recursos do nicho</p>
-                    <p className="mt-2 text-sm leading-relaxed text-mist-300">
-                      {niche.features.fittings && niche.features.measures
-                        ? "Data de prova no pedido, medidas das peças e guia de medidas para a equipe."
-                        : "Pedido direto, sem etapa de prova ou medidas: retirada, devolução e disponibilidade por período."}
-                    </p>
-                  </div>
-                </div>
-
-                <button onClick={() => navigate(`/criar-painel?nicho=${niche.id}`)} className="btn-primary mt-8 !px-5 !py-2.5">
-                  Começar com este nicho
-                  <Icon name="arrowRight" size={16} />
-                </button>
-              </div>
-            </div>
-          </div>
-        </section>
-
         {/* ----------------------------- Perguntas ----------------------------- */}
-        <section id="perguntas" className="scroll-mt-20 mx-auto grid max-w-6xl gap-10 px-4 py-16 sm:px-6 lg:grid-cols-[0.8fr_1.4fr] lg:gap-16 lg:py-24">
-          <h2 className="font-marca text-3xl font-bold tracking-tight sm:text-4xl">Perguntas frequentes</h2>
-          <div className="divide-y divide-ink-600 border-y border-ink-600">
-            {FAQ.map((item) => (
-              <details key={item.q} className="group py-5">
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-base font-bold marker:hidden [&::-webkit-details-marker]:hidden">
-                  {item.q}
-                  <span className="text-mist-500 transition-transform group-open:rotate-45" aria-hidden="true">
-                    +
-                  </span>
-                </summary>
-                <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-mist-300">{item.a}</p>
-              </details>
-            ))}
+        <section id="perguntas" className="scroll-mt-20 border-t border-ink-600/70 bg-ink-800/60">
+          <div className="mx-auto grid max-w-6xl gap-10 px-4 py-16 sm:px-6 lg:grid-cols-[0.8fr_1.4fr] lg:gap-16 lg:py-24">
+            <div>
+              <h2 className="font-marca text-3xl font-bold tracking-tight sm:text-4xl">Perguntas frequentes</h2>
+              <p className="mt-3 text-mist-500">Sobre o sistema de {segment.shortLabel.toLowerCase()} e o painel em geral.</p>
+            </div>
+            <div className="divide-y divide-ink-600 border-y border-ink-600">
+              {faq.map((item) => (
+                <details key={item.q} className="group py-5">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-base font-bold marker:hidden [&::-webkit-details-marker]:hidden">
+                    {item.q}
+                    <span className="text-mist-500 transition-transform group-open:rotate-45" aria-hidden="true">
+                      +
+                    </span>
+                  </summary>
+                  <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-mist-300">{item.a}</p>
+                </details>
+              ))}
+            </div>
           </div>
         </section>
 
         {/* ----------------------------- Chamada final ----------------------------- */}
-        <section className="px-4 pb-16 sm:px-6 lg:pb-24">
+        <section className="px-4 py-16 sm:px-6 lg:py-24">
           <div
             className="mx-auto max-w-6xl overflow-hidden rounded-3xl border border-white/10 px-6 py-12 text-white sm:px-12 sm:py-16"
             style={{ background: "radial-gradient(120% 140% at 10% 0%, #1d2330 0%, #0c0e13 65%)" }}
           >
             <h2 className="max-w-2xl font-marca text-3xl font-bold leading-tight tracking-tight sm:text-4xl">
-              Crie seu painel agora e organize a locação ainda esta semana.
+              Crie seu painel de {segment.shortLabel.toLowerCase()} agora e organize o negócio ainda esta semana.
             </h2>
             <ol className="mt-8 grid gap-4 text-sm text-white/70 sm:grid-cols-3">
-              <li>
-                <span className="font-bold text-white">1. Escolha o nicho.</span> Prepara categorias e recursos.
-              </li>
-              <li>
-                <span className="font-bold text-white">2. Dê o nome da sua empresa.</span> Você define o código de acesso.
-              </li>
-              <li>
-                <span className="font-bold text-white">3. Entre como administrador.</span> Cadastre a equipe e comece.
-              </li>
+              <li><span className="font-bold text-white">1. {content.steps[0]}</span> Prepara as telas certas.</li>
+              <li><span className="font-bold text-white">2. {content.steps[1]}</span> Você define o código de acesso.</li>
+              <li><span className="font-bold text-white">3. {content.steps[2]}</span> Comece a usar no mesmo dia.</li>
             </ol>
             <div className="mt-10 flex flex-wrap items-center gap-4">
-              <button onClick={startTrial} className="inline-flex items-center gap-2 rounded-xl bg-white px-6 py-3 text-base font-bold text-[#0c0e13] transition-transform hover:-translate-y-0.5 active:scale-[0.97]">
+              <button
+                onClick={() => start()}
+                className="inline-flex items-center gap-2 rounded-xl bg-white px-6 py-3 text-base font-bold text-[#0c0e13] transition-transform hover:-translate-y-0.5 active:scale-[0.97]"
+              >
                 Começar teste grátis
                 <Icon name="arrowRight" size={18} />
               </button>
@@ -636,7 +565,7 @@ export default function Landing() {
       <footer className="border-t border-ink-600/70">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-8 gap-y-3 px-4 py-8 text-sm text-mist-500 sm:px-6">
           <span className="font-semibold text-mist-300">RIKVEN Sistemas</span>
-          <span>Sistema de gestão para locação</span>
+          <span>Sistemas de gestão para locação, clínicas e oficinas</span>
           <span className="ml-auto flex gap-5">
             <Link to="/login" className="hover:text-mist-100">
               Entrar

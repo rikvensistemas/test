@@ -55,9 +55,12 @@ export const ClientService = {
   },
 
   async remove(id: string) {
-    const used = await getDocs(query(tcol("orders"), where("clientId", "==", id), limit(1)));
-    if (!used.empty) {
-      throw new Error("Este cliente possui pedidos e não pode ser excluído. (O histórico dele precisa ser mantido.)");
+    // Pedidos (locação), ordens de serviço (oficina) e veículos (oficina) mantêm o histórico do cliente.
+    for (const [colName, what] of [["orders", "pedidos"], ["serviceOrders", "ordens de serviço"], ["vehicles", "veículos cadastrados"]] as const) {
+      const used = await getDocs(query(tcol(colName), where("clientId", "==", id), limit(1)));
+      if (!used.empty) {
+        throw new Error(`Este cliente possui ${what} e não pode ser excluído. (O histórico dele precisa ser mantido.)`);
+      }
     }
     await deleteDoc(tdoc("clients", id));
   },

@@ -2,6 +2,8 @@ import React, { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { BrandLockup } from "../components/InteractiveLogo";
 import { GlobalSearch } from "../components/GlobalSearch";
+import { SegmentSearch } from "../components/SegmentSearch";
+import { SegmentNotifications } from "../components/SegmentNotifications";
 import { Icon, IconName } from "../components/Icon";
 import { NotificationsBell } from "../components/NotificationsBell";
 import { ThemeToggle } from "../components/ThemeToggle";
@@ -9,6 +11,7 @@ import { TrialBanner } from "../components/TrialBanner";
 import { useAuth } from "../hooks/useAuth";
 import { AuthService } from "../services/AuthService";
 import { ModuleKey, ROLE_LABELS } from "../types";
+import { SegmentId } from "../utils/segments";
 
 interface NavItem {
   to: string;
@@ -19,21 +22,45 @@ interface NavItem {
   adminOnly?: boolean;
   /** Só aparece nos nichos que usam esse recurso. */
   feature?: "measures";
+  /** Em quais sistemas o item existe. Sem isso, aparece em todos. */
+  segments?: SegmentId[];
 }
+
+const LOC: SegmentId[] = ["locacao"];
+const CLI: SegmentId[] = ["clinica"];
+const OFI: SegmentId[] = ["oficina"];
 
 const NAV_ITEMS: NavItem[] = [
   { to: "/", label: "Dashboard", icon: "dashboard", group: "Operação", moduleKey: "dashboard" },
-  { to: "/agenda", label: "Agenda", icon: "calendar", group: "Operação", moduleKey: "calendar" },
-  { to: "/clientes", label: "Clientes", icon: "users", group: "Operação", moduleKey: "clients" },
-  { to: "/estoque", label: "Estoque", icon: "package", group: "Operação", moduleKey: "products" },
-  { to: "/pedidos", label: "Pedidos", icon: "bag", group: "Operação", moduleKey: "orders" },
+
+  // Locação
+  { to: "/agenda", label: "Agenda", icon: "calendar", group: "Operação", moduleKey: "calendar", segments: LOC },
+  { to: "/clientes", label: "Clientes", icon: "users", group: "Operação", moduleKey: "clients", segments: [...LOC, ...OFI] },
+  { to: "/estoque", label: "Estoque", icon: "package", group: "Operação", moduleKey: "products", segments: LOC },
+  { to: "/pedidos", label: "Pedidos", icon: "bag", group: "Operação", moduleKey: "orders", segments: LOC },
+
+  // Clínica
+  { to: "/consultas", label: "Agenda de consultas", icon: "calendar", group: "Atendimento", moduleKey: "appointments", segments: CLI },
+  { to: "/pacientes", label: "Pacientes", icon: "users", group: "Atendimento", moduleKey: "patients", segments: CLI },
+  { to: "/profissionais", label: "Profissionais", icon: "idCard", group: "Cadastros", moduleKey: "staff", segments: CLI },
+  { to: "/procedimentos", label: "Procedimentos", icon: "tag", group: "Cadastros", moduleKey: "catalog", segments: CLI },
+
+  // Oficina
+  { to: "/ordens-de-servico", label: "Ordens de serviço", icon: "clipboardCheck", group: "Oficina", moduleKey: "serviceOrders", segments: OFI },
+  { to: "/veiculos", label: "Veículos", icon: "car", group: "Oficina", moduleKey: "vehicles", segments: OFI },
+  { to: "/pecas", label: "Peças", icon: "package", group: "Oficina", moduleKey: "parts", segments: OFI },
+  { to: "/servicos", label: "Serviços", icon: "tag", group: "Cadastros", moduleKey: "catalog", segments: OFI },
+  { to: "/mecanicos", label: "Mecânicos", icon: "wrench", group: "Cadastros", moduleKey: "staff", segments: OFI },
+
+  // Dinheiro
   { to: "/financeiro", label: "Financeiro", icon: "coins", group: "Dinheiro", moduleKey: "financial" },
-  { to: "/caixa", label: "Caixa", icon: "cash", group: "Dinheiro", moduleKey: "cashFlow" },
+  { to: "/caixa", label: "Caixa", icon: "cash", group: "Dinheiro", moduleKey: "cashFlow", segments: LOC },
   { to: "/despesas", label: "Despesas", icon: "trendDown", group: "Dinheiro", moduleKey: "expenses" },
-  { to: "/relatorios", label: "Relatórios", icon: "chart", group: "Dinheiro", moduleKey: "reports" },
-  { to: "/notas-fiscais", label: "Notas Fiscais", icon: "receipt", group: "Dinheiro", moduleKey: "invoices" },
-  { to: "/lista-separacao", label: "Lista de separação", icon: "clipboard", group: "Ferramentas" },
-  { to: "/ajuda-medidas", label: "Ajuda com medidas", icon: "ruler", group: "Ferramentas", feature: "measures" },
+  { to: "/relatorios", label: "Relatórios", icon: "chart", group: "Dinheiro", moduleKey: "reports", segments: LOC },
+  { to: "/notas-fiscais", label: "Notas Fiscais", icon: "receipt", group: "Dinheiro", moduleKey: "invoices", segments: LOC },
+
+  { to: "/lista-separacao", label: "Lista de separação", icon: "clipboard", group: "Ferramentas", segments: LOC },
+  { to: "/ajuda-medidas", label: "Ajuda com medidas", icon: "ruler", group: "Ferramentas", feature: "measures", segments: LOC },
   { to: "/configuracoes", label: "Configurações", icon: "settings", group: "Sistema", moduleKey: "settings" },
   { to: "/banco-de-dados", label: "Banco de dados", icon: "database", group: "Sistema", adminOnly: true },
   { to: "/logs", label: "Logs", icon: "fileText", group: "Sistema", adminOnly: true },
@@ -46,7 +73,7 @@ const NAV_ITEMS: NavItem[] = [
 // disputar espaço com o conteúdo justamente na orientação que mais dava
 // problema.
 export function MainLayout() {
-  const { user, can, isAdmin, tenant, niche } = useAuth();
+  const { user, can, isAdmin, tenant, niche, segment } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [collapsed, setCollapsed] = useState(false);
@@ -54,10 +81,11 @@ export function MainLayout() {
 
   // A aba do navegador mostra o nome do painel (que a empresa pode trocar).
   useEffect(() => {
-    if (tenant) document.title = `${tenant.panelName} | Sistema de Locação`;
-  }, [tenant?.panelName]);
+    if (tenant) document.title = `${tenant.panelName} | ${segment.label}`;
+  }, [tenant?.panelName, segment.label]);
 
   const visibleNavItems = NAV_ITEMS.filter((item) => {
+    if (item.segments && !item.segments.includes(segment.id)) return false;
     if (item.feature && !niche.features[item.feature]) return false;
     if (item.adminOnly) return isAdmin;
     if (item.moduleKey) return can(item.moduleKey, "view");
@@ -194,13 +222,13 @@ export function MainLayout() {
           >
             <Icon name="menu" size={18} />
           </button>
-          <GlobalSearch />
+          {segment.id === "locacao" ? <GlobalSearch /> : <SegmentSearch />}
           <div className="ml-auto flex items-center gap-2 md:gap-3 shrink-0">
             <div className="hidden md:block rounded-full border border-ink-600 bg-ink-700/70 px-3 py-1.5 text-xs text-mist-500 first-letter:uppercase">
               {new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long", year: "numeric" })}
             </div>
             <ThemeToggle />
-            <NotificationsBell />
+            {segment.id === "locacao" ? <NotificationsBell /> : <SegmentNotifications />}
           </div>
         </header>
         <main className="flex-1 p-3 md:p-6 min-w-0">

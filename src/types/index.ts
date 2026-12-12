@@ -15,7 +15,18 @@ export type ModuleKey =
   | "cashFlow"
   | "expenses"
   | "calendar"
-  | "invoices";
+  | "invoices"
+  // Sistema para clínicas
+  | "patients"
+  | "appointments"
+  | "records"
+  // Sistema para oficinas
+  | "vehicles"
+  | "serviceOrders"
+  | "parts"
+  // Usados pela clínica e pela oficina
+  | "staff"
+  | "catalog";
 
 export type PermissionAction =
   | "view"
@@ -340,6 +351,11 @@ export type ExpenseCategory =
   | "costureira"
   | "funcionarios"
   | "material"
+  | "aluguel"
+  | "insumos"
+  | "pecas"
+  | "marketing"
+  | "impostos"
   | "outras";
 
 export const EXPENSE_CATEGORY_LABELS: Record<ExpenseCategory, string> = {
@@ -349,7 +365,19 @@ export const EXPENSE_CATEGORY_LABELS: Record<ExpenseCategory, string> = {
   costureira: "Costureira",
   funcionarios: "Funcionários",
   material: "Material",
+  aluguel: "Aluguel",
+  insumos: "Insumos e materiais",
+  pecas: "Compra de peças",
+  marketing: "Marketing",
+  impostos: "Impostos e taxas",
   outras: "Outras despesas",
+};
+
+/** Categorias de despesa que aparecem no cadastro, conforme o sistema do painel. */
+export const EXPENSE_CATEGORIES_BY_SEGMENT: Record<"locacao" | "clinica" | "oficina", ExpenseCategory[]> = {
+  locacao: ["energia", "internet", "lavanderia", "costureira", "funcionarios", "material", "outras"],
+  clinica: ["aluguel", "energia", "internet", "funcionarios", "insumos", "marketing", "impostos", "outras"],
+  oficina: ["aluguel", "energia", "internet", "funcionarios", "pecas", "insumos", "marketing", "impostos", "outras"],
 };
 
 export interface Expense {
@@ -451,3 +479,210 @@ export interface AgendaItem {
   clientId?: string;
 }
 
+
+/** =====================================================================
+ *  SISTEMAS PARA CLÍNICA E OFICINA
+ *  ===================================================================== */
+
+/** Pagamento lançado direto numa consulta ou ordem de serviço. */
+export type SegmentPaymentMethod = Exclude<PaymentMethod, "credito_cliente">;
+
+export interface SegmentPayment {
+  id: string;
+  date: string; // YYYY-MM-DD
+  amount: number;
+  method: SegmentPaymentMethod;
+  note?: string;
+  registeredByName?: string;
+}
+
+/** Quem executa o serviço: profissional (clínica) ou mecânico (oficina). */
+export interface StaffMember {
+  id: string;
+  name: string;
+  /** Especialidade (clínica) ou função (oficina). */
+  role: string;
+  /** Registro profissional (CRM, CRO, CRP...). Só faz sentido na clínica. */
+  registry?: string;
+  phone?: string;
+  /** Cor usada para identificar a pessoa na agenda (hex). */
+  color?: string;
+  active: boolean;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+/** Procedimento (clínica) ou serviço de mão de obra (oficina). */
+export interface CatalogItem {
+  id: string;
+  name: string;
+  category?: string;
+  price: number;
+  /** Duração estimada, em minutos. */
+  durationMin: number;
+  notes?: string;
+  active: boolean;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+/** ---------- CLÍNICA ---------- */
+
+export interface Patient {
+  id: string;
+  fullName: string;
+  cpf?: string;
+  birthDate?: string;
+  sex?: "F" | "M" | "O";
+  phone: string;
+  whatsapp?: string;
+  email?: string;
+  city?: string;
+  address?: string;
+  /** Convênio / plano de saúde (vazio = particular). */
+  insurance?: string;
+  insuranceNumber?: string;
+  allergies?: string;
+  medications?: string;
+  emergencyContact?: string;
+  notes?: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export type AppointmentStatus = "agendado" | "confirmado" | "em_atendimento" | "concluido" | "faltou" | "cancelado";
+
+export const APPOINTMENT_STATUS_LABELS: Record<AppointmentStatus, string> = {
+  agendado: "Agendado",
+  confirmado: "Confirmado",
+  em_atendimento: "Em atendimento",
+  concluido: "Concluído",
+  faltou: "Faltou",
+  cancelado: "Cancelado",
+};
+
+export interface Appointment {
+  id: string;
+  patientId: string;
+  patientName: string;
+  patientPhone?: string;
+  staffId: string;
+  staffName: string;
+  serviceId?: string;
+  serviceName: string;
+  date: string; // YYYY-MM-DD
+  time: string; // HH:MM
+  durationMin: number;
+  status: AppointmentStatus;
+  price: number;
+  discount: number;
+  payments: SegmentPayment[];
+  amountPaid: number;
+  notes?: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+/** Uma anotação do prontuário (evolução do atendimento). */
+export interface MedicalRecord {
+  id: string;
+  patientId: string;
+  appointmentId?: string;
+  date: string; // YYYY-MM-DD
+  staffName: string;
+  complaint: string; // queixa / motivo
+  diagnosis?: string;
+  conduct?: string; // conduta / procedimento realizado
+  prescription?: string;
+  notes?: string;
+  createdBy: string;
+  createdByName: string;
+  createdAt?: Timestamp;
+}
+
+/** ---------- OFICINA ---------- */
+
+export interface Vehicle {
+  id: string;
+  plate: string;
+  brand: string;
+  model: string;
+  year?: string;
+  color?: string;
+  fuel?: string;
+  km?: number;
+  chassis?: string;
+  clientId: string;
+  clientName: string;
+  notes?: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface Part {
+  id: string;
+  code: string;
+  name: string;
+  brand?: string;
+  supplier?: string;
+  location?: string; // prateleira / gaveta
+  costValue: number;
+  saleValue: number;
+  quantity: number;
+  /** Abaixo (ou igual) disso, aparece o alerta de estoque baixo. */
+  minQuantity: number;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export type ServiceOrderStatus = "orcamento" | "aprovado" | "em_execucao" | "aguardando_peca" | "pronto" | "entregue" | "cancelado";
+
+export const SERVICE_ORDER_STATUS_LABELS: Record<ServiceOrderStatus, string> = {
+  orcamento: "Orçamento",
+  aprovado: "Aprovado",
+  em_execucao: "Em execução",
+  aguardando_peca: "Aguardando peça",
+  pronto: "Pronto p/ retirada",
+  entregue: "Entregue",
+  cancelado: "Cancelado",
+};
+
+export interface ServiceOrderItem {
+  kind: "servico" | "peca";
+  /** id do serviço do catálogo ou da peça do estoque (vazio = item avulso). */
+  refId?: string;
+  name: string;
+  quantity: number;
+  unitValue: number;
+}
+
+export interface ServiceOrder {
+  id: string;
+  number: string; // OS-000001
+  clientId: string;
+  clientName: string;
+  clientPhone?: string;
+  vehicleId: string;
+  vehiclePlate: string;
+  vehicleDesc: string; // "Fiat Uno 2012 · Prata"
+  km?: number;
+  complaint: string; // defeito relatado pelo cliente
+  diagnosis?: string;
+  staffId?: string;
+  staffName?: string;
+  items: ServiceOrderItem[];
+  discount: number;
+  totalValue: number; // itens − desconto
+  amountPaid: number;
+  openValue: number;
+  payments: SegmentPayment[];
+  status: ServiceOrderStatus;
+  entryDate: string;
+  expectedDate?: string;
+  deliveredDate?: string;
+  /** As peças já foram baixadas do estoque (evita baixar duas vezes). */
+  stockDeducted?: boolean;
+  internalNotes?: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}

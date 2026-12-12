@@ -114,3 +114,25 @@ As páginas nunca acessam o Firestore diretamente: tudo passa por `services/`.
 - Para cadastrar funcionários sem deslogar o administrador, o sistema usa uma
   segunda instância isolada do Firebase (`src/firebase/secondaryAuth.ts`).
 - O histórico completo de alterações do projeto está em `docs/HISTORICO.md`.
+
+---
+
+## Sistemas disponíveis (locação, clínica e oficina)
+
+Ao criar o painel, a empresa escolhe o sistema (`segment` no documento `tenants/{codigo}`):
+
+| Sistema | Telas principais |
+|---|---|
+| `locacao` (padrão; painéis antigos) | Pedidos, estoque, agenda, caixa, relatórios, notas fiscais |
+| `clinica` | Agenda de consultas, pacientes + prontuário, procedimentos, profissionais, faturamento |
+| `oficina` | Ordens de serviço, veículos, clientes, peças (estoque com baixa automática), serviços, mecânicos, faturamento |
+
+- Configuração dos sistemas: `src/utils/segments.ts`
+- Menu por sistema: `NAV_ITEMS` em `src/layouts/MainLayout.tsx` (campo `segments`)
+- Rotas por sistema: `src/App.tsx` (`Only`, `Home`, `BySegment`)
+- Textos da página inicial: `src/pages/Landing/landingContent.ts`
+- Cadastro direto em um sistema: `#/criar-painel?sistema=clinica` (ou `oficina`, `locacao`)
+
+**Importante ao publicar:** publique o `firestore.rules` atualizado (novo campo `segment` e coleções
+`patients`, `appointments`, `medicalRecords`, `vehicles`, `parts`, `serviceOrders`, `staff`, `services`).
+Sem isso, criar painéis e usar as telas novas será negado pelo Firestore.

@@ -5,6 +5,7 @@ import { getCurrentTenantId, isLegacyTenant, tcol, tdoc } from "../firebase/tena
 import { getSecondaryAuth } from "../firebase/secondaryAuth";
 import { AppUser, ModuleKey, PermissionAction, Permissions, UserRole } from "../types";
 import { LogService } from "./LogService";
+import { SegmentId } from "../utils/segments";
 import { AuthService, loginLookupKey } from "./AuthService";
 
 const usersCol = () => tcol("users");
@@ -23,7 +24,22 @@ export const ALL_MODULES: ModuleKey[] = [
   "expenses",
   "calendar",
   "invoices",
+  "patients",
+  "appointments",
+  "records",
+  "vehicles",
+  "serviceOrders",
+  "parts",
+  "staff",
+  "catalog",
 ];
+
+/** Módulos que existem em cada sistema — é o que aparece na matriz de permissões. */
+export const SEGMENT_MODULES: Record<SegmentId, ModuleKey[]> = {
+  locacao: ["dashboard", "clients", "orders", "products", "financial", "reports", "contracts", "withdrawal", "settings", "cashFlow", "expenses", "calendar", "invoices"],
+  clinica: ["dashboard", "patients", "appointments", "records", "catalog", "staff", "financial", "expenses", "settings"],
+  oficina: ["dashboard", "clients", "vehicles", "serviceOrders", "parts", "catalog", "staff", "financial", "expenses", "settings"],
+};
 
 export const ALL_ACTIONS: PermissionAction[] = ["view", "create", "edit", "delete", "print", "downloadPdf", "sendEmail"];
 
@@ -37,10 +53,28 @@ export function emptyPermissions(): Permissions {
 
 /** Permissões padrão sugeridas para um vendedor: opera o dia a dia, mas não
  * mexe em configurações nem exclui pedidos. */
-export function defaultSellerPermissions(): Permissions {
+export function defaultSellerPermissions(segment: SegmentId = "locacao"): Permissions {
   const perms = emptyPermissions();
+  const full = { view: true, create: true, edit: true, print: true, downloadPdf: true, sendEmail: true };
+
+  if (segment === "clinica") {
+    // Recepção: cuida de pacientes e agenda. O prontuário (dado de saúde) só
+    // abre se o administrador liberar de propósito.
+    (["dashboard", "patients", "appointments"] as ModuleKey[]).forEach((m) => (perms[m] = { ...full }));
+    perms.catalog = { view: true };
+    perms.staff = { view: true };
+    return perms;
+  }
+
+  if (segment === "oficina") {
+    (["dashboard", "clients", "vehicles", "serviceOrders", "parts"] as ModuleKey[]).forEach((m) => (perms[m] = { ...full }));
+    perms.catalog = { view: true };
+    perms.staff = { view: true };
+    return perms;
+  }
+
   (["dashboard", "clients", "orders", "products", "calendar"] as ModuleKey[]).forEach((m) => {
-    perms[m] = { view: true, create: true, edit: true, print: true, downloadPdf: true, sendEmail: true };
+    perms[m] = { ...full };
   });
   perms.financial = { view: true };
   perms.reports = { view: true };

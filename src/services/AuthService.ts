@@ -25,6 +25,7 @@ import {
   tdoc,
 } from "../firebase/tenant";
 import { getNiche } from "../utils/niches";
+import { getSegment } from "../utils/segments";
 import { AppUser, Permissions } from "../types";
 import { LogService } from "./LogService";
 
@@ -134,6 +135,8 @@ export const AuthService = {
     return {
       id: tenantId,
       panelName: d.panelName || "Meu painel",
+      // Painéis criados antes da divisão por sistema não têm o campo: são de locação.
+      segment: getSegment(d.segment).id,
       niche: getNiche(d.niche).id,
       accent: d.accent || undefined,
       plan: d.plan === "active" ? "active" : "trial",

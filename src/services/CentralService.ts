@@ -3,12 +3,14 @@ import { Timestamp, collection, deleteDoc, doc, getDocs, updateDoc, writeBatch }
 import { auth, db } from "../firebase/firebaseConfig";
 import { slugify } from "../firebase/tenant";
 import { NicheId } from "../utils/niches";
+import { SegmentId } from "../utils/segments";
 import { AuthService, SUPPORT_KEY, loginLookupKey } from "./AuthService";
 import { TenantService } from "./TenantService";
 
 export interface PanelRow {
   id: string;
   panelName: string;
+  segment: string;
   niche: string;
   plan: "trial" | "active";
   suspended: boolean;
@@ -55,6 +57,7 @@ export const CentralService = {
         return {
           id: d.id,
           panelName: x.panelName || d.id,
+          segment: x.segment || "locacao",
           niche: x.niche || "",
           plan: x.plan === "active" ? "active" : "trial",
           suspended: x.suspended === true,
@@ -84,12 +87,12 @@ export const CentralService = {
   },
 
   /** Cria o painel já pronto: gera código, usuário "admin" e uma senha. */
-  async createPanel(input: { panelName: string; niche: NicheId; email: string; code?: string }) {
+  async createPanel(input: { panelName: string; segment?: SegmentId; niche: NicheId; email: string; code?: string }) {
     const code = (input.code?.trim() || slugify(input.panelName)).toLowerCase();
     const username = "admin";
     const password = randomPassword();
     await TenantService.createPanel(
-      { niche: input.niche, panelName: input.panelName, code, ownerName: "Administrador", username, email: input.email, password },
+      { segment: input.segment, niche: input.niche, panelName: input.panelName, code, ownerName: "Administrador", username, email: input.email, password },
       { login: false }
     );
     return { code, username, password };

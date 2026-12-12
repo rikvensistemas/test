@@ -1,0 +1,51 @@
+import { useEffect, useMemo, useState } from "react";
+import { AppointmentService } from "../services/AppointmentService";
+import { ServiceOrderService } from "../services/ServiceOrderService";
+import { Appointment, SegmentPayment, ServiceOrder } from "../types";
+import { SegmentId } from "../utils/segments";
+
+/** Um pagamento recebido, já "achatado" para virar linha de tabela ou soma. */
+export interface ReceivedPayment extends SegmentPayment {
+  /** Quem pagou. */
+  who: string;
+  /** O que foi pago (procedimento ou OS + veículo). */
+  what: string;
+  /** Quem atendeu (profissional / mecânico). */
+  staffName?: string;
+  refId: string;
+}
+
+/**
+ * Tudo que a clínica (consultas) ou a oficina (ordens de serviço) já recebeu.
+ * Consulta ou OS cancelada não conta como receita — igual ao sistema de locação.
+ * Também devolve as listas, para as telas que precisam de "a receber".
+ */
+export function useSegmentPayments(segment: SegmentId) {
+  const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [orders, setOrders] = useState<ServiceOrder[]>([]);
+
+  useEffect(() => {
+    if (segment === "clinica") return AppointmentService.subscribeAll(setAppointments);
+    if (segment === "oficina") return ServiceOrderService.subscribeAll(setOrders);
+  }, [segment]);
+
+  const payments = useMemo<ReceivedPayment[]>(() => {
+    if (segment === "clinica") {
+      return appointments
+        .filter((a) => a.status !== "cancelado")
+        .flatMap((a) =>
+          (a.payments || []).map((p) => ({ ...p, who: a.patientName, what: a.serviceName, staffName: a.staffName, refId: a.id }))
+        );
+    }
+    if (segment === "oficina") {
+      return orders
+        .filter((o) => o.status !== "cancelado")
+        .flatMap((o) =>
+          (o.payments || []).map((p) => ({ ...p, who: o.clientName, what: `${o.number} · ${o.vehiclePlate}`, staffName: o.staffName, refId: o.id }))
+        );
+    }
+    return [];
+  }, [segment, appointments, orders]);
+
+  return { payments, appointments, orders };
+}

@@ -1,6 +1,6 @@
 import { collection, doc, getDoc, getDocs, setDoc, Timestamp, writeBatch } from "firebase/firestore";
 import { db } from "../firebase/firebaseConfig";
-import { tcol, tdoc } from "../firebase/tenant";
+import { getCurrentSegmentId, tcol, tdoc } from "../firebase/tenant";
 import { CLOUDINARY_CLOUD_NAME, isCloudinaryConfigured } from "../cloudinary/cloudinaryConfig";
 import { CloudinaryService } from "./CloudinaryService";
 import { LogService } from "./LogService";
@@ -14,6 +14,7 @@ import {
   BackupImageEntry,
   BackupManifest,
   FIRESTORE_COLLECTIONS,
+  collectionAppliesTo,
   backupFolderName,
   buildReadme,
   collectImageUrls,
@@ -79,9 +80,11 @@ async function exportBackup(
   const allDocs: BackupDoc[] = [];
 
   // 1) Firestore
-  const total = FIRESTORE_COLLECTIONS.length;
+  const segmentId = getCurrentSegmentId();
+  const exportList = FIRESTORE_COLLECTIONS.filter((c) => collectionAppliesTo(c.name, segmentId));
+  const total = exportList.length;
   for (let i = 0; i < total; i++) {
-    const c = FIRESTORE_COLLECTIONS[i];
+    const c = exportList[i];
     onProgress({ phase: "firestore", message: `Lendo ${c.label}…`, done: i, total });
     try {
       const snap = await getDocs(tcol(c.name));

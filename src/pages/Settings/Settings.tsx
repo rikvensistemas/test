@@ -8,7 +8,8 @@ import PanelTab from "./PanelTab";
 type Tab = "painel" | "empresa" | "contrato" | "retirada" | "funcionarios";
 
 export default function Settings() {
-  const { isAdmin } = useAuth();
+  const { isAdmin, segment } = useAuth();
+  const isLocacao = segment.id === "locacao";
   const [tab, setTab] = useState<Tab>("empresa");
   // Dentro da aba "Contrato", qual dos dois modelos está sendo editado.
   const [contractType, setContractType] = useState<"locacao" | "venda">("locacao");
@@ -68,12 +69,16 @@ export default function Settings() {
       <div>
         <h1 className="font-display text-2xl sm:text-3xl text-mist-100">Configurações</h1>
         <p className="text-sm text-mist-500">
-          Esses dados alimentam automaticamente o contrato, a retirada e o pedido interno.
+          {isLocacao
+            ? "Esses dados alimentam automaticamente o contrato, a retirada e o pedido interno."
+            : segment.id === "oficina"
+            ? "Esses dados aparecem no cabeçalho da ordem de serviço impressa."
+            : "Dados da clínica e acesso da equipe."}
         </p>
       </div>
 
       <div className="flex gap-2 flex-wrap">
-        {(["painel", "empresa", "contrato", "retirada", "funcionarios"] as Tab[]).map((t) => (
+        {(["painel", "empresa", "contrato", "retirada", "funcionarios"] as Tab[]).filter((t) => isLocacao || (t !== "contrato" && t !== "retirada")).map((t) => (
           <button
             key={t}
             className={tab === t ? "btn-primary !py-1.5" : "btn-secondary !py-1.5"}

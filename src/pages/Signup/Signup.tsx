@@ -6,6 +6,7 @@ import { ThemeToggle } from "../../components/ThemeToggle";
 import { useAuth } from "../../hooks/useAuth";
 import { slugify } from "../../firebase/tenant";
 import { NICHES, NicheId, getNiche } from "../../utils/niches";
+import { SEGMENTS, SegmentId, getSegment, isSegmentId } from "../../utils/segments";
 import { TRIAL_DAYS, TenantService, validateCode, validateUsername } from "../../services/TenantService";
 
 type CodeState = "idle" | "checking" | "free" | "taken" | "invalid";
@@ -15,9 +16,17 @@ export default function Signup() {
   const [params] = useSearchParams();
   const { isAuthenticated } = useAuth();
 
+  // A página inicial manda a pessoa já com o sistema escolhido: ?sistema=clinica
+  // (ou ?nicho=trajes, que sempre é de locação).
   const initialNiche = (params.get("nicho") as NicheId | null) || null;
-  const [step, setStep] = useState<1 | 2>(1);
-  const [nicheId, setNicheId] = useState<NicheId>(initialNiche && NICHES.some((n) => n.id === initialNiche) ? initialNiche : "trajes");
+  const validNiche = initialNiche && NICHES.some((n) => n.id === initialNiche) ? initialNiche : null;
+  const sistemaParam = params.get("sistema");
+  const initialSegment: SegmentId | null = isSegmentId(sistemaParam) ? sistemaParam : validNiche ? "locacao" : null;
+
+  type Step = "sistema" | "nicho" | "dados";
+  const [segmentId, setSegmentId] = useState<SegmentId>(initialSegment || "locacao");
+  const [step, setStep] = useState<Step>(!initialSegment ? "sistema" : initialSegment === "locacao" ? "nicho" : "dados");
+  const [nicheId, setNicheId] = useState<NicheId>(validNiche || "trajes");
 
   const [panelName, setPanelName] = useState("");
   const [code, setCode] = useState("");
@@ -69,6 +78,11 @@ export default function Signup() {
   }, [code]);
 
   const niche = useMemo(() => getNiche(nicheId), [nicheId]);
+  const segment = useMemo(() => getSegment(segmentId), [segmentId]);
+  // Só locação tem a etapa de nicho; clínica e oficina vão direto para os dados.
+  const steps: Step[] = segmentId === "locacao" ? ["sistema", "nicho", "dados"] : ["sistema", "dados"];
+  const stepNumber = steps.indexOf(step) + 1;
+  const afterSystem: Step = segmentId === "locacao" ? "nicho" : "dados";
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -83,6 +97,7 @@ export default function Signup() {
     creating.current = true;
     try {
       await TenantService.createPanel({
+        segment: segmentId,
         niche: nicheId,
         panelName,
         code,
@@ -121,7 +136,9 @@ export default function Signup() {
         </Link>
 
         <div className="mt-auto pb-6">
-          <h1 className="font-marca text-4xl font-extrabold leading-tight tracking-tight">Seu painel de locação, pronto em poucos minutos.</h1>
+          <h1 className="font-marca text-4xl font-extrabold leading-tight tracking-tight">
+            {initialSegment || step !== "sistema" ? segment.signupHeadline : "O sistema certo para o seu negócio, pronto em poucos minutos."}
+          </h1>
           <ul className="mt-8 space-y-4 text-sm text-white/75">
             {[
               `${TRIAL_DAYS} dias de teste grátis, sem cartão.`,
@@ -154,9 +171,54 @@ export default function Signup() {
         </div>
 
         <div className="mx-auto w-full max-w-xl flex-1">
-          <p className="text-sm font-semibold text-steel">Passo {step} de 2</p>
+          <p className="text-sm font-semibold text-steel">
+            Passo {stepNumber} de {steps.length}
+          </p>
 
-          {step === 1 && (
+          {step === "sistema" && (
+            <section className="page-enter">
+              <h2 className="mt-1 font-marca text-3xl font-bold tracking-tight">Qual sistema você precisa?</h2>
+              <p className="mt-2 text-sm text-mist-500">Cada um já vem com as telas certas para o seu tipo de negócio.</p>
+
+              <div role="radiogroup" aria-label="Sistema" className="mt-6 space-y-2.5">
+                {SEGMENTS.map((s) => {
+                  const active = s.id === segmentId;
+                  return (
+                    <button
+                      key={s.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => setSegmentId(s.id)}
+                      className={`flex w-full items-center gap-4 rounded-2xl border px-4 py-4 text-left transition-colors ${
+                        active ? "border-steel bg-steel/10" : "border-ink-600 bg-ink-800 hover:border-ink-500 hover:bg-ink-700"
+                      }`}
+                    >
+                      <span className={`icon-chip !h-11 !w-11 ${active ? "bg-steel text-white" : "bg-ink-700 text-mist-500"}`}>
+                        <Icon name={s.icon} size={21} />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[15px] font-bold text-mist-100">{s.label}</span>
+                        <span className="block text-sm text-mist-500">{s.audience}</span>
+                      </span>
+                      <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${active ? "border-steel bg-steel text-white" : "border-ink-500"}`}>
+                        {active && <Icon name="check" size={12} />}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="mt-8 flex justify-end">
+                <button className="btn-primary !px-6 !py-2.5" onClick={() => setStep(afterSystem)}>
+                  Continuar
+                  <Icon name="arrowRight" size={16} />
+                </button>
+              </div>
+            </section>
+          )}
+
+          {step === "nicho" && (
             <section className="page-enter">
               <h2 className="mt-1 font-marca text-3xl font-bold tracking-tight">Qual é o seu nicho de locação?</h2>
               <p className="mt-2 text-sm text-mist-500">Isso prepara categorias e recursos. Você pode mudar o que quiser depois.</p>
@@ -195,7 +257,10 @@ export default function Signup() {
               </div>
 
               <div className="mt-8 flex justify-end">
-                <button className="btn-primary !px-6 !py-2.5" onClick={() => setStep(2)}>
+                <button className="btn-ghost mr-2" onClick={() => setStep("sistema")}>
+                  Voltar
+                </button>
+                <button className="btn-primary !px-6 !py-2.5" onClick={() => setStep("dados")}>
                   Continuar
                   <Icon name="arrowRight" size={16} />
                 </button>
@@ -203,12 +268,13 @@ export default function Signup() {
             </section>
           )}
 
-          {step === 2 && (
+          {step === "dados" && (
             <form onSubmit={handleSubmit} className="page-enter">
               <h2 className="mt-1 font-marca text-3xl font-bold tracking-tight">Dê nome ao seu painel</h2>
               <p className="mt-2 text-sm text-mist-500">
-                Nicho escolhido: <span className="font-semibold text-mist-300">{niche.label}</span>{" "}
-                <button type="button" onClick={() => setStep(1)} className="font-semibold text-steel hover:underline">
+                {segmentId === "locacao" ? "Nicho escolhido" : "Sistema escolhido"}:{" "}
+                <span className="font-semibold text-mist-300">{segmentId === "locacao" ? niche.label : segment.label}</span>{" "}
+                <button type="button" onClick={() => setStep(initialSegment === null || segmentId !== "locacao" ? "sistema" : "nicho")} className="font-semibold text-steel hover:underline">
                   trocar
                 </button>
               </p>
@@ -223,7 +289,7 @@ export default function Signup() {
                     maxLength={60}
                     value={panelName}
                     onChange={(e) => setPanelName(e.target.value)}
-                    placeholder="Ex.: Locadora Aurora"
+                    placeholder={segment.companyPlaceholder}
                   />
                 </div>
 
@@ -296,7 +362,7 @@ export default function Signup() {
               )}
 
               <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
-                <button type="button" className="btn-ghost" onClick={() => setStep(1)} disabled={busy}>
+                <button type="button" className="btn-ghost" onClick={() => setStep(segmentId === "locacao" ? "nicho" : "sistema")} disabled={busy}>
                   Voltar
                 </button>
                 <button className="btn-primary !px-6 !py-2.5" disabled={busy || codeState === "taken" || codeState === "invalid"}>

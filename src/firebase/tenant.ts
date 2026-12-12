@@ -7,6 +7,7 @@ import {
 } from "firebase/firestore";
 import { db } from "./firebaseConfig";
 import { DEFAULT_NICHE_ID, NicheId } from "../utils/niches";
+import { DEFAULT_SEGMENT_ID, SegmentId } from "../utils/segments";
 
 /**
  * ISOLAMENTO POR PAINEL (multi-empresa)
@@ -33,6 +34,9 @@ export interface TenantMeta {
   id: string;
   /** Nome do painel — a empresa pode renomear quando quiser. */
   panelName: string;
+  /** Qual sistema o painel usa: locação, clínica ou oficina. */
+  segment: SegmentId;
+  /** Nicho de locação (nos demais sistemas fica como "outros"). */
   niche: NicheId;
   /** Cor de destaque escolhida pela empresa (hex). */
   accent?: string;
@@ -46,6 +50,7 @@ export interface TenantMeta {
 export const LEGACY_TENANT_META: TenantMeta = {
   id: LEGACY_TENANT_ID,
   panelName: "RIKVEN Sistemas",
+  segment: "locacao",
   niche: "trajes",
   plan: "legacy",
   trialEndsAt: null,
@@ -78,8 +83,12 @@ export function getCurrentNicheId(): NicheId {
   return currentMeta?.niche || DEFAULT_NICHE_ID;
 }
 
+export function getCurrentSegmentId(): SegmentId {
+  return currentMeta?.segment || DEFAULT_SEGMENT_ID;
+}
+
 export function getPanelName(): string {
-  return currentMeta?.panelName || "Sistema de Locação";
+  return currentMeta?.panelName || "Meu painel";
 }
 
 function requireId(): string {

@@ -3,7 +3,8 @@ import { useSearchParams } from "react-router-dom";
 import { ExpenseService } from "../../services/ExpenseService";
 import { PaymentService } from "../../services/PaymentService";
 import { OrderService } from "../../services/OrderService";
-import { Expense, ExpenseCategory, EXPENSE_CATEGORY_LABELS, Order, Payment } from "../../types";
+import { Expense, ExpenseCategory, EXPENSE_CATEGORY_LABELS, EXPENSE_CATEGORIES_BY_SEGMENT, Order, Payment } from "../../types";
+import { useSegmentPayments } from "../../hooks/useSegmentPayments";
 import { Modal, ConfirmDialog } from "../../components/Modal";
 import { useAuth } from "../../hooks/useAuth";
 import { todayYMD } from "../../utils/dates";
@@ -20,7 +21,8 @@ const EMPTY: Omit<Expense, "id" | "createdAt"> = {
 };
 
 export default function Expenses() {
-  const { can } = useAuth();
+  const { can, segment } = useAuth();
+  const { payments: segmentPayments } = useSegmentPayments(segment.id);
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
@@ -48,10 +50,11 @@ export default function Expenses() {
   const cancelledOrderIds = useMemo(() => new Set(orders.filter((o) => o.status === "cancelado").map((o) => o.id)), [orders]);
   const revenueMonth = useMemo(
     () =>
-      payments
-        .filter((p) => p.date.startsWith(monthFilter) && !cancelledOrderIds.has(p.orderId))
-        .reduce((s, p) => s + p.amount, 0),
-    [payments, monthFilter, cancelledOrderIds]
+      segment.id === "locacao"
+        ? payments.filter((p) => p.date.startsWith(monthFilter) && !cancelledOrderIds.has(p.orderId)).reduce((s, p) => s + p.amount, 0)
+        : // Clínica e oficina: recebimentos lançados nas consultas / ordens de serviço.
+          segmentPayments.filter((p) => p.date.startsWith(monthFilter)).reduce((s, p) => s + p.amount, 0),
+    [segment.id, payments, segmentPayments, monthFilter, cancelledOrderIds]
   );
   const realProfit = revenueMonth - totalMonth;
 
@@ -174,9 +177,12 @@ export default function Expenses() {
           <div>
             <label>Categoria</label>
             <select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value as ExpenseCategory })}>
-              {Object.entries(EXPENSE_CATEGORY_LABELS).map(([k, v]) => (
+              {(EXPENSE_CATEGORIES_BY_SEGMENT[segment.id].includes(form.category)
+                ? EXPENSE_CATEGORIES_BY_SEGMENT[segment.id]
+                : [form.category, ...EXPENSE_CATEGORIES_BY_SEGMENT[segment.id]]
+              ).map((k) => (
                 <option key={k} value={k}>
-                  {v}
+                  {EXPENSE_CATEGORY_LABELS[k]}
                 </option>
               ))}
             </select>

@@ -3,6 +3,7 @@ import { useAuth } from "../../hooks/useAuth";
 import { AuthService } from "../../services/AuthService";
 import { CentralService, PanelRow } from "../../services/CentralService";
 import { NICHES, NicheId, getNiche } from "../../utils/niches";
+import { SEGMENTS, SegmentId, getSegment } from "../../utils/segments";
 import { LEGACY_TENANT_ID } from "../../firebase/tenant";
 
 type Filter = "todos" | "ativos" | "desativados" | "teste" | "vencidos";
@@ -199,7 +200,7 @@ function Panels() {
           <thead>
             <tr>
               <th>Painel</th>
-              <th>Nicho</th>
+              <th>Sistema</th>
               <th>Situação</th>
               <th>Teste até</th>
               <th>Criado em</th>
@@ -222,7 +223,7 @@ function Panels() {
                     <div className="font-semibold">{p.panelName}</div>
                     <div className="text-xs text-mist-500">código: {p.id}</div>
                   </td>
-                  <td className="px-4 py-3">{getNiche(p.niche).label}</td>
+                  <td className="px-4 py-3">{getSegment(p.segment).shortLabel}{getSegment(p.segment).id === "locacao" && <span className="block text-xs text-mist-500">{getNiche(p.niche).label}</span>}</td>
                   <td className="px-4 py-3"><span className={`badge ${st.cls}`}>{st.label}</span></td>
                   <td className="px-4 py-3">{p.plan === "active" ? "—" : fmt(p.trialEndsAt)}</td>
                   <td className="px-4 py-3">{fmt(p.createdAt)}</td>
@@ -289,6 +290,7 @@ function Overlay({ children, onClose }: { children: React.ReactNode; onClose: ()
 
 function CreateDialog({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
   const [panelName, setPanelName] = useState("");
+  const [segment, setSegment] = useState<SegmentId>("locacao");
   const [niche, setNiche] = useState<NicheId>(NICHES[0].id);
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
@@ -301,7 +303,7 @@ function CreateDialog({ onClose, onCreated }: { onClose: () => void; onCreated: 
     setBusy(true);
     setError(null);
     try {
-      setDone(await CentralService.createPanel({ panelName, niche, email, code }));
+      setDone(await CentralService.createPanel({ panelName, segment, niche, email, code }));
       onCreated();
     } catch (err: any) {
       setError(err?.message || "Não foi possível criar o painel.");
@@ -334,11 +336,19 @@ function CreateDialog({ onClose, onCreated }: { onClose: () => void; onCreated: 
           <input id="n-name" required autoFocus maxLength={60} value={panelName} onChange={(e) => setPanelName(e.target.value)} />
         </div>
         <div>
-          <label htmlFor="n-niche">Nicho</label>
-          <select id="n-niche" value={niche} onChange={(e) => setNiche(e.target.value as NicheId)}>
-            {NICHES.map((n) => <option key={n.id} value={n.id}>{n.label}</option>)}
+          <label htmlFor="n-segment">Sistema</label>
+          <select id="n-segment" value={segment} onChange={(e) => setSegment(e.target.value as SegmentId)}>
+            {SEGMENTS.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
           </select>
         </div>
+        {segment === "locacao" && (
+          <div>
+            <label htmlFor="n-niche">Nicho</label>
+            <select id="n-niche" value={niche} onChange={(e) => setNiche(e.target.value as NicheId)}>
+              {NICHES.map((n) => <option key={n.id} value={n.id}>{n.label}</option>)}
+            </select>
+          </div>
+        )}
         <div>
           <label htmlFor="n-email">E-mail do dono</label>
           <input id="n-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />

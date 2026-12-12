@@ -31,7 +31,36 @@ export const FIRESTORE_COLLECTIONS: { name: string; label: string }[] = [
   { name: "contractSettings", label: "Modelos de contrato" },
   { name: "withdrawalSettings", label: "Modelo de retirada" },
   { name: "logs", label: "Logs / auditoria" },
+  // Sistema para clínicas
+  { name: "patients", label: "Pacientes" },
+  { name: "appointments", label: "Consultas" },
+  { name: "medicalRecords", label: "Prontuários" },
+  // Sistema para oficinas
+  { name: "vehicles", label: "Veículos" },
+  { name: "serviceOrders", label: "Ordens de serviço" },
+  { name: "parts", label: "Peças (estoque)" },
+  // Clínica e oficina
+  { name: "staff", label: "Profissionais / mecânicos" },
+  { name: "services", label: "Procedimentos / serviços" },
 ];
+
+/** Coleções que só existem em certos sistemas (as demais existem em todos). */
+const SEGMENT_ONLY: Record<string, string[]> = {
+  patients: ["clinica"],
+  appointments: ["clinica"],
+  medicalRecords: ["clinica"],
+  vehicles: ["oficina"],
+  serviceOrders: ["oficina"],
+  parts: ["oficina"],
+  staff: ["clinica", "oficina"],
+  services: ["clinica", "oficina"],
+};
+
+/** A coleção faz parte do sistema informado? (evita ler coleções que o painel não usa) */
+export function collectionAppliesTo(name: string, segment: string): boolean {
+  const only = SEGMENT_ONLY[name];
+  return !only || only.includes(segment);
+}
 
 export interface BackupDoc {
   id: string;

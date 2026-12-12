@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { EmployeeService, ALL_MODULES, ALL_ACTIONS, emptyPermissions, defaultSellerPermissions } from "../../services/EmployeeService";
+import { EmployeeService, SEGMENT_MODULES, ALL_ACTIONS, emptyPermissions, defaultSellerPermissions } from "../../services/EmployeeService";
 import { AppUser, ModuleKey, PermissionAction, Permissions, UserRole, ROLE_LABELS } from "../../types";
 import { Modal } from "../../components/Modal";
 import { useAuth } from "../../hooks/useAuth";
@@ -18,6 +18,14 @@ const MODULE_LABELS: Record<ModuleKey, string> = {
   expenses: "Despesas",
   calendar: "Agenda",
   invoices: "Notas Fiscais",
+  patients: "Pacientes",
+  appointments: "Consultas (agenda)",
+  records: "Prontuário",
+  vehicles: "Veículos",
+  serviceOrders: "Ordens de serviço",
+  parts: "Peças (estoque)",
+  staff: "Profissionais / mecânicos",
+  catalog: "Procedimentos / serviços",
 };
 
 const ACTION_LABELS: Record<PermissionAction, string> = {
@@ -37,6 +45,8 @@ function PermissionMatrixTable({
   value: Permissions;
   onToggle: (mod: ModuleKey, action: PermissionAction) => void;
 }) {
+  // Só aparecem os módulos que existem no sistema do painel (locação, clínica ou oficina).
+  const { segment } = useAuth();
   return (
     <div className="overflow-x-auto">
       <table className="table-shell">
@@ -51,7 +61,7 @@ function PermissionMatrixTable({
           </tr>
         </thead>
         <tbody>
-          {ALL_MODULES.map((mod) => (
+          {SEGMENT_MODULES[segment.id].map((mod) => (
             <tr key={mod}>
               <td className="text-mist-100">{MODULE_LABELS[mod]}</td>
               {ALL_ACTIONS.map((action) => (
@@ -73,7 +83,7 @@ function PermissionMatrixTable({
 }
 
 export default function EmployeesTab() {
-  const { user } = useAuth();
+  const { user, segment } = useAuth();
   const [employees, setEmployees] = useState<AppUser[]>([]);
   const [createOpen, setCreateOpen] = useState(false);
   const [permOpen, setPermOpen] = useState<AppUser | null>(null);
@@ -81,14 +91,14 @@ export default function EmployeesTab() {
   const [editOpen, setEditOpen] = useState<AppUser | null>(null);
   const [editName, setEditName] = useState("");
   const [editRole, setEditRole] = useState<UserRole>("seller");
-  const [editPermissions, setEditPermissions] = useState<Permissions>(defaultSellerPermissions());
+  const [editPermissions, setEditPermissions] = useState<Permissions>(defaultSellerPermissions(segment.id));
 
   const [loginUsername, setLoginUsername] = useState("");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [role, setRole] = useState<UserRole>("seller");
-  const [createPermissions, setCreatePermissions] = useState<Permissions>(defaultSellerPermissions());
+  const [createPermissions, setCreatePermissions] = useState<Permissions>(defaultSellerPermissions(segment.id));
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -123,7 +133,7 @@ export default function EmployeesTab() {
       setEmail("");
       setPassword("");
       setRole("seller");
-      setCreatePermissions(defaultSellerPermissions());
+      setCreatePermissions(defaultSellerPermissions(segment.id));
     } catch (err: any) {
       setError(err.message || "Erro ao criar funcionário.");
     } finally {
@@ -157,7 +167,7 @@ export default function EmployeesTab() {
     setEditOpen(emp);
     setEditName(emp.name);
     setEditRole(emp.role);
-    setEditPermissions(emp.permissions && Object.keys(emp.permissions).length ? emp.permissions : defaultSellerPermissions());
+    setEditPermissions(emp.permissions && Object.keys(emp.permissions).length ? emp.permissions : defaultSellerPermissions(segment.id));
   }
 
   function toggleEditPermission(mod: ModuleKey, action: PermissionAction) {

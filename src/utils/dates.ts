@@ -61,3 +61,15 @@ export function toYMD(d: Date): string {
 export function todayYMD(): string {
   return toYMD(new Date());
 }
+
+/** Idade em anos a partir da data de nascimento (AAAA-MM-DD). Vazio se não der para calcular. */
+export function ageFromBirth(birthDate?: string): string {
+  if (!birthDate) return "";
+  const b = parseLocalDate(birthDate);
+  if (isNaN(b.getTime())) return "";
+  const now = new Date();
+  let age = now.getFullYear() - b.getFullYear();
+  const hadBirthday = now.getMonth() > b.getMonth() || (now.getMonth() === b.getMonth() && now.getDate() >= b.getDate());
+  if (!hadBirthday) age -= 1;
+  return age >= 0 && age < 130 ? `${age} anos` : "";
+}

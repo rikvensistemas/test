@@ -4,6 +4,7 @@ import { db } from "../firebase/firebaseConfig";
 import { getSecondaryAuth, getSecondaryDb } from "../firebase/secondaryAuth";
 import { RESERVED_TENANT_CODES, TENANT_CODE_RE, getCurrentTenantId, isLegacyTenant } from "../firebase/tenant";
 import { NicheId, getNiche } from "../utils/niches";
+import { DEFAULT_SEGMENT_ID, SegmentId, getSegment } from "../utils/segments";
 import { AuthService, loginLookupKey } from "./AuthService";
 import { emptyPermissions } from "./EmployeeService";
 
@@ -11,6 +12,9 @@ import { emptyPermissions } from "./EmployeeService";
 export const TRIAL_DAYS = 14;
 
 export interface NewPanelInput {
+  /** Sistema escolhido (locação, clínica ou oficina). Sem valor = locação. */
+  segment?: SegmentId;
+  /** Nicho de locação — ignorado nos demais sistemas. */
   niche: NicheId;
   /** Nome do painel (a empresa pode trocar depois). */
   panelName: string;
@@ -57,7 +61,9 @@ export const TenantService = {
     if (!input.panelName.trim()) throw new Error("Informe o nome da empresa.");
     if (!(await this.isCodeAvailable(code))) throw new Error("Esse código de empresa já está em uso. Escolha outro.");
 
-    const niche = getNiche(input.niche);
+    const segment = getSegment(input.segment || DEFAULT_SEGMENT_ID);
+    // Nicho só faz sentido na locação; clínica e oficina começam "em branco".
+    const niche = getNiche(segment.id === "locacao" ? input.niche : "outros");
     const secAuth = getSecondaryAuth();
     const secDb = getSecondaryDb();
 
@@ -77,6 +83,7 @@ export const TenantService = {
       const batch = writeBatch(secDb);
       batch.set(doc(secDb, "tenants", code), {
         panelName: input.panelName.trim(),
+        segment: segment.id,
         niche: niche.id,
         ownerUid: uid,
         plan: "trial",

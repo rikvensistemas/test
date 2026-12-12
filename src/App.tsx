@@ -25,6 +25,40 @@ import MeasureGuidePage from "./pages/MeasureGuide/MeasureGuidePage";
 import DatabasePage from "./pages/Database/DatabasePage";
 import Central from "./pages/Central/Central";
 import { SUPPORT_KEY } from "./services/AuthService";
+import { SegmentId } from "./utils/segments";
+import ClinicDashboard from "./pages/Clinic/ClinicDashboard";
+import PatientsList from "./pages/Clinic/PatientsList";
+import AppointmentsPage from "./pages/Clinic/AppointmentsPage";
+import WorkshopDashboard from "./pages/Workshop/WorkshopDashboard";
+import CustomersList from "./pages/Workshop/CustomersList";
+import VehiclesList from "./pages/Workshop/VehiclesList";
+import ServiceOrdersList from "./pages/Workshop/ServiceOrdersList";
+import PartsList from "./pages/Workshop/PartsList";
+import StaffPage from "./pages/Shared/StaffPage";
+import CatalogPage from "./pages/Shared/CatalogPage";
+import SegmentFinancial from "./pages/Shared/SegmentFinancial";
+
+/** Só mostra a tela se o painel for de um dos sistemas indicados; senão volta ao início. */
+function Only({ segments, children }: { segments: SegmentId[]; children: React.ReactNode }) {
+  const { segment } = useAuth();
+  return segments.includes(segment.id) ? <>{children}</> : <Navigate to="/" replace />;
+}
+
+/** Tela inicial do painel: cada sistema tem o seu dashboard. */
+function Home() {
+  const { segment } = useAuth();
+  if (segment.id === "clinica") return <ClinicDashboard />;
+  if (segment.id === "oficina") return <WorkshopDashboard />;
+  return <Dashboard />;
+}
+
+/** Algumas rotas têm uma tela por sistema (ex.: clientes, financeiro). */
+function BySegment({ locacao, oficina, clinica }: { locacao: React.ReactNode; oficina?: React.ReactNode; clinica?: React.ReactNode }) {
+  const { segment } = useAuth();
+  if (segment.id === "oficina") return <>{oficina ?? <Navigate to="/" replace />}</>;
+  if (segment.id === "clinica") return <>{clinica ?? <Navigate to="/" replace />}</>;
+  return <>{locacao}</>;
+}
 
 /** A raiz do site: visitante vê a página inicial; quem está logado entra no painel. */
 function RootGate() {
@@ -90,36 +124,14 @@ export default function App() {
           <Route path="/teste-gratis" element={<Navigate to="/criar-painel" replace />} />
 
           <Route path="/" element={<RootGate />}>
-            <Route index element={<Dashboard />} />
+            <Route index element={<Home />} />
+
+            {/* ---- Compartilhadas entre os sistemas ---- */}
             <Route
               path="clientes"
               element={
                 <ProtectedRoute requiredModule="clients">
-                  <ClientsList />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="estoque"
-              element={
-                <ProtectedRoute requiredModule="products">
-                  <ProductsList />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="pedidos"
-              element={
-                <ProtectedRoute requiredModule="orders">
-                  <OrdersList />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="configuracoes"
-              element={
-                <ProtectedRoute requiredModule="settings">
-                  <Settings />
+                  <BySegment locacao={<ClientsList />} oficina={<CustomersList />} />
                 </ProtectedRoute>
               }
             />
@@ -127,61 +139,37 @@ export default function App() {
               path="financeiro"
               element={
                 <ProtectedRoute requiredModule="financial">
-                  <Financial />
+                  <BySegment locacao={<Financial />} oficina={<SegmentFinancial />} clinica={<SegmentFinancial />} />
                 </ProtectedRoute>
               }
             />
-            <Route
-              path="despesas"
-              element={
-                <ProtectedRoute requiredModule="expenses">
-                  <Expenses />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="caixa"
-              element={
-                <ProtectedRoute requiredModule="cashFlow">
-                  <CashFlow />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="agenda"
-              element={
-                <ProtectedRoute requiredModule="calendar">
-                  <CalendarPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="notas-fiscais"
-              element={
-                <ProtectedRoute requiredModule="invoices">
-                  <InvoicesPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="relatorios"
-              element={
-                <ProtectedRoute requiredModule="reports">
-                  <Reports />
-                </ProtectedRoute>
-              }
-            />
-            <Route path="lista-separacao" element={<PickingList />} />
-            <Route path="ajuda-medidas" element={<MeasureGuidePage />} />
+            <Route path="despesas" element={<ProtectedRoute requiredModule="expenses"><Expenses /></ProtectedRoute>} />
+            <Route path="configuracoes" element={<ProtectedRoute requiredModule="settings"><Settings /></ProtectedRoute>} />
             <Route path="logs" element={<LogsPage />} />
-            <Route
-              path="banco-de-dados"
-              element={
-                <ProtectedRoute adminOnly>
-                  <DatabasePage />
-                </ProtectedRoute>
-              }
-            />
+            <Route path="banco-de-dados" element={<ProtectedRoute adminOnly><DatabasePage /></ProtectedRoute>} />
+
+            {/* ---- Locação ---- */}
+            <Route path="estoque" element={<Only segments={["locacao"]}><ProtectedRoute requiredModule="products"><ProductsList /></ProtectedRoute></Only>} />
+            <Route path="pedidos" element={<Only segments={["locacao"]}><ProtectedRoute requiredModule="orders"><OrdersList /></ProtectedRoute></Only>} />
+            <Route path="caixa" element={<Only segments={["locacao"]}><ProtectedRoute requiredModule="cashFlow"><CashFlow /></ProtectedRoute></Only>} />
+            <Route path="agenda" element={<Only segments={["locacao"]}><ProtectedRoute requiredModule="calendar"><CalendarPage /></ProtectedRoute></Only>} />
+            <Route path="notas-fiscais" element={<Only segments={["locacao"]}><ProtectedRoute requiredModule="invoices"><InvoicesPage /></ProtectedRoute></Only>} />
+            <Route path="relatorios" element={<Only segments={["locacao"]}><ProtectedRoute requiredModule="reports"><Reports /></ProtectedRoute></Only>} />
+            <Route path="lista-separacao" element={<Only segments={["locacao"]}><PickingList /></Only>} />
+            <Route path="ajuda-medidas" element={<Only segments={["locacao"]}><MeasureGuidePage /></Only>} />
+
+            {/* ---- Clínica ---- */}
+            <Route path="pacientes" element={<Only segments={["clinica"]}><ProtectedRoute requiredModule="patients"><PatientsList /></ProtectedRoute></Only>} />
+            <Route path="consultas" element={<Only segments={["clinica"]}><ProtectedRoute requiredModule="appointments"><AppointmentsPage /></ProtectedRoute></Only>} />
+            <Route path="profissionais" element={<Only segments={["clinica"]}><ProtectedRoute requiredModule="staff"><StaffPage /></ProtectedRoute></Only>} />
+            <Route path="procedimentos" element={<Only segments={["clinica"]}><ProtectedRoute requiredModule="catalog"><CatalogPage /></ProtectedRoute></Only>} />
+
+            {/* ---- Oficina ---- */}
+            <Route path="veiculos" element={<Only segments={["oficina"]}><ProtectedRoute requiredModule="vehicles"><VehiclesList /></ProtectedRoute></Only>} />
+            <Route path="ordens-de-servico" element={<Only segments={["oficina"]}><ProtectedRoute requiredModule="serviceOrders"><ServiceOrdersList /></ProtectedRoute></Only>} />
+            <Route path="pecas" element={<Only segments={["oficina"]}><ProtectedRoute requiredModule="parts"><PartsList /></ProtectedRoute></Only>} />
+            <Route path="mecanicos" element={<Only segments={["oficina"]}><ProtectedRoute requiredModule="staff"><StaffPage /></ProtectedRoute></Only>} />
+            <Route path="servicos" element={<Only segments={["oficina"]}><ProtectedRoute requiredModule="catalog"><CatalogPage /></ProtectedRoute></Only>} />
           </Route>
         </Routes>
       </HashRouter>
