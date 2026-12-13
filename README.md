@@ -145,3 +145,24 @@ Sem isso, criar painéis e usar as telas novas será negado pelo Firestore.
 - Para criar um sistema novo: acrescente o id em `utils/segments.ts`, um bloco de cores no `index.css`,
   as figuras em `ART_GLYPHS`, o conteúdo em `landingContent.ts`, o menu (`NAV_ITEMS`) e as rotas (`App.tsx`).
 - A "cor de destaque" escolhida em Configurações continua valendo por cima da cor do sistema.
+
+---
+
+## AGENDAMENTOS COM CLIENTES (todos os sistemas) e sistema de Barbearia/Salão
+
+Aba **AGENDAMENTOS COM CLIENTES** (`/agendamentos-clientes`, módulo `bookings`), separada da "Agenda" interna da locação.
+
+- **Página pública** em `#/agendar/<código-do-painel>` — sem login, com capa, logo, cor e tema escolhidos pelo dono
+  (`src/pages/Booking/PublicBooking.tsx`). Serviço → profissional → calendário e horários livres → dados → confirmação.
+- **Painel** (`src/pages/Bookings/`): *Agenda* (dia, mês, pendentes, novo, remarcar, pagamento, WhatsApp),
+  *Tipos de agendamento* (duração, intervalo, gratuito / sinal / total, quem atende),
+  *Equipe e horários* (dias, faixas, pausas, folgas) e *Página e link* (personalização, regras, Pix).
+- **Sem choque de horário:** o dia é dividido em blocos de 15 min; cada bloco ocupado vira um documento em
+  `bookingSlots` com id único (`pessoa_data_hhmm`). O Firestore não deixa criar dois iguais.
+- **Coleções novas** (por painel): `bookingConfig/main`, `bookingServices`, `bookingStaff`, `bookings`, `bookingSlots`.
+- **Cobrança:** gera o Pix "copia e cola" com o valor; a confirmação do recebimento é manual no painel.
+- **Sistema `barbearia`:** novo segmento (`utils/segments.ts`) com dashboard, clientes (montados dos agendamentos),
+  faturamento e despesas, tema rosa/dourado.
+
+**Importante ao publicar:** publique o `firestore.rules` atualizado. Sem isso a página pública e a criação de painéis
+`barbearia` serão negadas. Depois teste no Console do Firebase (aba Regras → Simulador) ou faça um agendamento de teste.

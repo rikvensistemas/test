@@ -40,6 +40,10 @@ import StoreProductsPage from "./pages/Store/StoreProductsPage";
 import StaffPage from "./pages/Shared/StaffPage";
 import CatalogPage from "./pages/Shared/CatalogPage";
 import SegmentFinancial from "./pages/Shared/SegmentFinancial";
+import BookingsPage from "./pages/Bookings/BookingsPage";
+import PublicBooking from "./pages/Booking/PublicBooking";
+import BarberDashboard from "./pages/Barbearia/BarberDashboard";
+import BarberClients from "./pages/Barbearia/BarberClients";
 
 /** Só mostra a tela se o painel for de um dos sistemas indicados; senão volta ao início. */
 function Only({ segments, children }: { segments: SegmentId[]; children: React.ReactNode }) {
@@ -53,12 +57,14 @@ function Home() {
   if (segment.id === "clinica") return <ClinicDashboard />;
   if (segment.id === "oficina") return <WorkshopDashboard />;
   if (segment.id === "loja") return <StoreDashboard />;
+  if (segment.id === "barbearia") return <BarberDashboard />;
   return <Dashboard />;
 }
 
 /** Algumas rotas têm uma tela por sistema (ex.: clientes, financeiro). */
-function BySegment({ locacao, oficina, clinica, loja }: { locacao: React.ReactNode; oficina?: React.ReactNode; clinica?: React.ReactNode; loja?: React.ReactNode }) {
+function BySegment({ locacao, oficina, clinica, loja, barbearia }: { locacao: React.ReactNode; oficina?: React.ReactNode; clinica?: React.ReactNode; loja?: React.ReactNode; barbearia?: React.ReactNode }) {
   const { segment } = useAuth();
+  if (segment.id === "barbearia") return <>{barbearia ?? <Navigate to="/" replace />}</>;
   if (segment.id === "loja") return <>{loja ?? <Navigate to="/" replace />}</>;
   if (segment.id === "oficina") return <>{oficina ?? <Navigate to="/" replace />}</>;
   if (segment.id === "clinica") return <>{clinica ?? <Navigate to="/" replace />}</>;
@@ -126,6 +132,8 @@ export default function App() {
           <Route path="/inicio" element={<Landing />} />
           <Route path="/criar-painel" element={<Signup />} />
           <Route path="/central" element={<Central />} />
+          {/* Página pública de agendamento: link externo, sem login */}
+          <Route path="/agendar/:codigo" element={<PublicBooking />} />
           <Route path="/teste-gratis" element={<Navigate to="/criar-painel" replace />} />
 
           <Route path="/" element={<RootGate />}>
@@ -136,7 +144,7 @@ export default function App() {
               path="clientes"
               element={
                 <ProtectedRoute requiredModule="clients">
-                  <BySegment locacao={<ClientsList />} oficina={<CustomersList />} loja={<CustomersList />} />
+                  <BySegment locacao={<ClientsList />} oficina={<CustomersList />} loja={<CustomersList />} barbearia={<BarberClients />} />
                 </ProtectedRoute>
               }
             />
@@ -144,10 +152,11 @@ export default function App() {
               path="financeiro"
               element={
                 <ProtectedRoute requiredModule="financial">
-                  <BySegment locacao={<Financial />} oficina={<SegmentFinancial />} clinica={<SegmentFinancial />} loja={<SegmentFinancial />} />
+                  <BySegment locacao={<Financial />} oficina={<SegmentFinancial />} clinica={<SegmentFinancial />} loja={<SegmentFinancial />} barbearia={<SegmentFinancial />} />
                 </ProtectedRoute>
               }
             />
+            <Route path="agendamentos-clientes" element={<ProtectedRoute requiredModule="bookings"><BookingsPage /></ProtectedRoute>} />
             <Route path="despesas" element={<ProtectedRoute requiredModule="expenses"><Expenses /></ProtectedRoute>} />
             <Route path="configuracoes" element={<ProtectedRoute requiredModule="settings"><Settings /></ProtectedRoute>} />
             <Route path="logs" element={<LogsPage />} />

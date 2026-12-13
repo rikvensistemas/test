@@ -662,6 +662,63 @@ html.dark [data-segment="loja"] {
   --grad-primary: linear-gradient(180deg, rgb(var(--c-diamond)) 0%, rgb(var(--c-diamond-soft)) 100%);
 }
 
+/* ---------------- BARBEARIA / SALÃO: rosa-escuro e dourado, clima de estúdio ---------------- */
+[data-segment="barbearia"] {
+  --c-ink-900: 253 246 249;
+  --c-ink-800: 255 255 255;
+  --c-ink-700: 250 238 243;
+  --c-ink-600: 241 222 230;
+  --c-ink-500: 224 196 209;
+  --c-mist-100: 38 20 29;
+  --c-mist-300: 84 58 70;
+  --c-mist-500: 124 98 110;
+  --c-mist-700: 170 148 158;
+  --c-diamond: 190 24 93;
+  --c-diamond-soft: 219 56 124;
+  --c-diamond-dim: 251 207 226;
+  --c-on-diamond: 255 255 255;
+  --c-silver: 150 128 138;
+  --c-silver-soft: 200 182 190;
+  --c-silver-dim: 240 230 235;
+  --c-steel: 190 24 93;
+  --c-steel-soft: 225 70 135;
+  --c-steel-dim: 252 218 232;
+  --c-champagne: 161 112 24;
+  --c-champagne-soft: 196 148 58;
+  --c-champagne-dim: 244 230 200;
+  --bg-glow-a: rgb(219 56 124 / 0.1);
+  --bg-glow-b: rgb(196 148 58 / 0.1);
+  --grad-primary: linear-gradient(180deg, rgb(var(--c-diamond-soft)) 0%, rgb(var(--c-diamond)) 100%);
+}
+html.dark[data-segment="barbearia"],
+html.dark [data-segment="barbearia"] {
+  --c-ink-900: 20 11 16;
+  --c-ink-800: 30 18 25;
+  --c-ink-700: 42 26 35;
+  --c-ink-600: 62 40 52;
+  --c-ink-500: 90 62 78;
+  --c-mist-100: 250 238 244;
+  --c-mist-300: 220 196 208;
+  --c-mist-500: 172 146 160;
+  --c-mist-700: 120 96 110;
+  --c-diamond: 251 207 226;
+  --c-diamond-soft: 244 160 200;
+  --c-diamond-dim: 100 30 62;
+  --c-on-diamond: 52 8 28;
+  --c-silver: 160 134 148;
+  --c-silver-soft: 100 76 90;
+  --c-silver-dim: 52 34 44;
+  --c-steel: 244 114 182;
+  --c-steel-soft: 249 168 212;
+  --c-steel-dim: 96 28 62;
+  --c-champagne: 232 190 100;
+  --c-champagne-soft: 242 214 150;
+  --c-champagne-dim: 78 58 22;
+  --bg-glow-a: rgb(244 114 182 / 0.12);
+  --bg-glow-b: rgb(232 190 100 / 0.07);
+  --grad-primary: linear-gradient(180deg, rgb(var(--c-diamond)) 0%, rgb(var(--c-diamond-soft)) 100%);
+}
+
 /* Em blocos isolados (página inicial) o fundo também assume a cor do sistema. */
 div[data-segment],
 section[data-segment],
@@ -683,6 +740,11 @@ article[data-segment] {
   height: 3px;
   background: linear-gradient(90deg, rgb(var(--c-steel)), rgb(var(--c-champagne)), rgb(var(--c-steel-soft)));
 }
+[data-segment="barbearia"] .theme-stripe {
+  height: 4px;
+  /* listras de poste de barbeiro */
+  background: repeating-linear-gradient(-45deg, rgb(var(--c-steel)) 0 10px, rgb(var(--c-ink-800)) 10px 20px, rgb(var(--c-champagne)) 20px 30px, rgb(var(--c-ink-800)) 30px 40px);
+}
 [data-segment="loja"] .theme-stripe {
   height: 4px;
   background: linear-gradient(90deg, rgb(var(--c-steel)), rgb(var(--c-champagne)), rgb(var(--c-steel-soft)));
@@ -696,6 +758,9 @@ article[data-segment] {
   border-radius: 0.75rem; /* mais reto, mais "chapa" */
   border-left-width: 3px;
   border-left-color: rgb(var(--c-steel) / 0.55);
+}
+[data-segment="barbearia"] .card {
+  border-radius: 1.2rem;
 }
 [data-segment="loja"] .card {
   border-radius: 1.1rem;

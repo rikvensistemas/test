@@ -13,6 +13,8 @@ const SHAPES: Record<SegmentId, string[]> = {
   clinica: ["M9 3h6v6h6v6h-6v6H9v-6H3V9h6z", "M2 12h5l2-6 4 12 3-9 2 3h4", "M5 14l9-9a3.5 3.5 0 015 5l-9 9a3.5 3.5 0 01-5-5zM9.5 9.5l5 5"],
   // loja: cabide, diamante, camiseta
   loja: ["M12 8V7a2 2 0 10-2-2M12 8l10 8v2H2v-2z", "M6 4h12l4 5-10 12L2 9zM2 9h20M9 4L7 9l5 12 5-12-2-5", "M8 3L2 7l3 5 2-1v10h10V11l2 1 3-5-6-4a4 4 0 01-8 0z"],
+  // barbearia: tesoura, calendário, relógio
+  barbearia: ["M6 3a3 3 0 100 6 3 3 0 000-6zM6 15a3 3 0 100 6 3 3 0 000-6zM8.1 8.1L20 20M20 4L8.1 15.9", "M4 5h16v16H4zM4 10h16M8 3v4M16 3v4M9 16l2 2 4-4", "M12 3a9 9 0 100 18 9 9 0 000-18zM12 7v5l3 2"],
   // locação: caixa, agenda, etiqueta
   locacao: ["M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10", "M4 5h16v16H4zM4 10h16M8 3v4M16 3v4", "M3 3h9l9 9-9 9-9-9zM8 8h.01"],
 };

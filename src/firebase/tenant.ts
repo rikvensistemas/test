@@ -134,6 +134,12 @@ export function tcolFor(tenantId: string, name: string): CollectionReference {
   return collection(db, first, ...rest);
 }
 
+/** Documento de um painel específico (página pública de agendamento, sem login). */
+export function tdocFor(tenantId: string, name: string, ...segments: string[]): DocumentReference {
+  const [first, ...rest] = [...base(tenantId), name, ...segments];
+  return doc(db, first, ...rest);
+}
+
 /** Código de empresa válido: letras minúsculas, números e hífen (3 a 30). */
 export const TENANT_CODE_RE = /^[a-z0-9](?:[a-z0-9-]{1,28})[a-z0-9]$/;
 export const RESERVED_TENANT_CODES = new Set([

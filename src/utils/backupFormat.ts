@@ -45,6 +45,12 @@ export const FIRESTORE_COLLECTIONS: { name: string; label: string }[] = [
   { name: "sales", label: "Vendas" },
   { name: "staff", label: "Profissionais / mecânicos" },
   { name: "services", label: "Procedimentos / serviços" },
+  // AGENDAMENTOS COM CLIENTES (todos os sistemas)
+  { name: "bookingConfig", label: "Página de agendamento (configuração)" },
+  { name: "bookingServices", label: "Tipos de agendamento" },
+  { name: "bookingStaff", label: "Equipe e horários (agendamentos)" },
+  { name: "bookings", label: "Agendamentos com clientes" },
+  { name: "bookingSlots", label: "Horários ocupados (agendamentos)" },
 ];
 
 /** Coleções que só existem em certos sistemas (as demais existem em todos). */

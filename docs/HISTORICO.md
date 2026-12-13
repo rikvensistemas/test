@@ -1293,3 +1293,9 @@ Administrador.
   API Secret, que nunca deve ficar no navegador).
 - Código: `src/pages/Database/DatabasePage.tsx`, `src/services/BackupService.ts`,
   `src/utils/backupFormat.ts`, `src/utils/zip.ts` (leitor/gerador de ZIP sem dependências).
+
+## AGENDAMENTOS COM CLIENTES + sistema Barbearia/Salão
+- Módulo `bookings` em todos os sistemas: página pública de agendamento (link externo), agenda interna, tipos de
+  agendamento, equipe com horários, Pix com sinal e personalização. Regras públicas em `firestore.rules`
+  (`publicBookingOk`, `publicSlotOk`).
+- Novo segmento `barbearia` (dashboard, clientes, faturamento, despesas, tema próprio).

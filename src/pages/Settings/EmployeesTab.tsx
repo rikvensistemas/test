@@ -28,6 +28,7 @@ const MODULE_LABELS: Record<ModuleKey, string> = {
   catalog: "Procedimentos / serviços",
   sales: "Vendas (balcão)",
   storeProducts: "Produtos da loja",
+  bookings: "AGENDAMENTOS COM CLIENTES",
 };
 
 const ACTION_LABELS: Record<PermissionAction, string> = {

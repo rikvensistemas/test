@@ -34,14 +34,16 @@ export const ALL_MODULES: ModuleKey[] = [
   "catalog",
   "sales",
   "storeProducts",
+  "bookings",
 ];
 
 /** Módulos que existem em cada sistema — é o que aparece na matriz de permissões. */
 export const SEGMENT_MODULES: Record<SegmentId, ModuleKey[]> = {
-  locacao: ["dashboard", "clients", "orders", "products", "financial", "reports", "contracts", "withdrawal", "settings", "cashFlow", "expenses", "calendar", "invoices"],
-  clinica: ["dashboard", "patients", "appointments", "records", "catalog", "staff", "financial", "expenses", "settings"],
-  oficina: ["dashboard", "clients", "vehicles", "serviceOrders", "parts", "catalog", "staff", "financial", "expenses", "settings"],
-  loja: ["dashboard", "sales", "storeProducts", "clients", "financial", "expenses", "settings"],
+  locacao: ["dashboard", "clients", "orders", "products", "financial", "reports", "contracts", "withdrawal", "settings", "cashFlow", "expenses", "calendar", "invoices", "bookings"],
+  clinica: ["dashboard", "patients", "appointments", "records", "catalog", "staff", "financial", "expenses", "settings", "bookings"],
+  oficina: ["dashboard", "clients", "vehicles", "serviceOrders", "parts", "catalog", "staff", "financial", "expenses", "settings", "bookings"],
+  loja: ["dashboard", "sales", "storeProducts", "clients", "financial", "expenses", "settings", "bookings"],
+  barbearia: ["dashboard", "clients", "bookings", "financial", "expenses", "settings"],
 };
 
 export const ALL_ACTIONS: PermissionAction[] = ["view", "create", "edit", "delete", "print", "downloadPdf", "sendEmail"];
@@ -60,12 +62,19 @@ export function defaultSellerPermissions(segment: SegmentId = "locacao"): Permis
   const perms = emptyPermissions();
   const full = { view: true, create: true, edit: true, print: true, downloadPdf: true, sendEmail: true };
 
+  if (segment === "barbearia") {
+    // Recepção: vê a agenda e cadastra clientes. Financeiro só com liberação.
+    (["dashboard", "clients", "bookings"] as ModuleKey[]).forEach((m) => (perms[m] = { ...full }));
+    return perms;
+  }
+
   if (segment === "clinica") {
     // Recepção: cuida de pacientes e agenda. O prontuário (dado de saúde) só
     // abre se o administrador liberar de propósito.
     (["dashboard", "patients", "appointments"] as ModuleKey[]).forEach((m) => (perms[m] = { ...full }));
     perms.catalog = { view: true };
     perms.staff = { view: true };
+    perms.bookings = { ...full };
     return perms;
   }
 
@@ -73,6 +82,7 @@ export function defaultSellerPermissions(segment: SegmentId = "locacao"): Permis
     // Balcão: vende, consulta produtos e cadastra clientes. Financeiro só com liberação.
     (["dashboard", "sales", "clients"] as ModuleKey[]).forEach((m) => (perms[m] = { ...full }));
     perms.storeProducts = { view: true };
+    perms.bookings = { ...full };
     return perms;
   }
 
@@ -80,6 +90,7 @@ export function defaultSellerPermissions(segment: SegmentId = "locacao"): Permis
     (["dashboard", "clients", "vehicles", "serviceOrders", "parts"] as ModuleKey[]).forEach((m) => (perms[m] = { ...full }));
     perms.catalog = { view: true };
     perms.staff = { view: true };
+    perms.bookings = { ...full };
     return perms;
   }
 
@@ -89,6 +100,7 @@ export function defaultSellerPermissions(segment: SegmentId = "locacao"): Permis
   perms.financial = { view: true };
   perms.reports = { view: true };
   perms.invoices = { view: true, edit: true };
+  perms.bookings = { ...full };
   return perms;
 }
 

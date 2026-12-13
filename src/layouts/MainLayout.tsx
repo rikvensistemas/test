@@ -31,13 +31,15 @@ const LOC: SegmentId[] = ["locacao"];
 const CLI: SegmentId[] = ["clinica"];
 const OFI: SegmentId[] = ["oficina"];
 const LOJ: SegmentId[] = ["loja"];
+const BAR: SegmentId[] = ["barbearia"];
 
 const NAV_ITEMS: NavItem[] = [
   { to: "/", label: "Dashboard", icon: "dashboard", group: "Operação", moduleKey: "dashboard" },
 
   // Locação
+  { to: "/agendamentos-clientes", label: "AGENDAMENTOS COM CLIENTES", icon: "calendarCheck", group: "Operação", moduleKey: "bookings" },
   { to: "/agenda", label: "Agenda", icon: "calendar", group: "Operação", moduleKey: "calendar", segments: LOC },
-  { to: "/clientes", label: "Clientes", icon: "users", group: "Operação", moduleKey: "clients", segments: [...LOC, ...OFI, ...LOJ] },
+  { to: "/clientes", label: "Clientes", icon: "users", group: "Operação", moduleKey: "clients", segments: [...LOC, ...OFI, ...LOJ, ...BAR] },
   { to: "/estoque", label: "Estoque", icon: "package", group: "Operação", moduleKey: "products", segments: LOC },
   { to: "/pedidos", label: "Pedidos", icon: "bag", group: "Operação", moduleKey: "orders", segments: LOC },
 
@@ -248,13 +250,13 @@ export function MainLayout() {
           >
             <Icon name="menu" size={18} />
           </button>
-          {segment.id === "locacao" ? <GlobalSearch /> : <SegmentSearch />}
+          {segment.id === "locacao" ? <GlobalSearch /> : segment.id === "barbearia" ? <div className="flex-1" /> : <SegmentSearch />}
           <div className="ml-auto flex items-center gap-2 md:gap-3 shrink-0">
             <div className="hidden md:block rounded-full border border-ink-600 bg-ink-700/70 px-3 py-1.5 text-xs text-mist-500 first-letter:uppercase">
               {new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long", year: "numeric" })}
             </div>
             <ThemeToggle />
-            {segment.id === "locacao" ? <NotificationsBell /> : <SegmentNotifications />}
+            {segment.id === "locacao" ? <NotificationsBell /> : segment.id === "barbearia" ? null : <SegmentNotifications />}
           </div>
         </header>
         <div className="theme-stripe" aria-hidden="true" />

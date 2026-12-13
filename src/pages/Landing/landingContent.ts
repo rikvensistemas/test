@@ -243,4 +243,51 @@ export const CONTENT: Record<SegmentId, SegmentContent> = {
     ],
     steps: ["Escolha o sistema de loja.", "Dê o nome da sua loja.", "Entre e cadastre os produtos."],
   },
+
+  /* ------------------------------------------------------------------ */
+  barbearia: {
+    headline: "Agenda cheia no WhatsApp, horário duplicado e cliente que some. Dá para resolver com um link.",
+    intro: [
+      "Em barbearia e salão, boa parte do dia vai embora respondendo “tem horário?”. Anotar em caderno ou no celular termina em horário marcado duas vezes e em falta sem aviso.",
+      "O sistema cria uma página de agendamento só sua, com link para colocar no Instagram e no WhatsApp. O cliente escolhe o serviço, o profissional e o horário livre; você acompanha tudo no painel, com a agenda de cada pessoa da equipe.",
+    ],
+    journey: {
+      heading: "Caminho de um agendamento",
+      ariaLabel: "Exemplo do caminho de um agendamento na barbearia",
+      tag: "Agendamento K7M2QX",
+      countLabels: ["Hoje", "Aguardando", "Concluídos no mês", "Faltas"],
+      footnote: "Horário ocupado some da página na hora: dois clientes nunca pegam o mesmo horário.",
+      stages: [
+        { label: "Link", title: "Cliente abre o link da barbearia", note: "A página tem o seu nome, as suas cores e os serviços que você escolheu mostrar.", counts: [6, 0, 41, 1] },
+        { label: "Horário", title: "Escolhe corte + barba com o João", note: "Só aparecem horários livres, dentro da escala do profissional.", counts: [6, 0, 41, 1] },
+        { label: "Sinal", title: "Paga o sinal por Pix", note: "Se você cobrar sinal, o Pix copia e cola já vem com o valor certo.", counts: [6, 1, 41, 1] },
+        { label: "Confirmação", title: "Você confirma o pagamento", note: "Confere o Pix na sua conta e registra no agendamento. Ele passa a confirmado.", counts: [7, 0, 41, 1] },
+        { label: "Atendimento", title: "Cliente atendido", note: "Marque como concluído. Quem faltou fica registrado e o horário volta a ficar livre.", counts: [7, 0, 42, 1] },
+        { label: "Faturamento", title: "Entrou no faturamento do mês", note: "O recebido, por profissional e por forma de pagamento, aparece no financeiro.", counts: [7, 0, 42, 1] },
+      ],
+    },
+    flowTitle: "Do link à cadeira ocupada",
+    flowLead: "Pensado para quem atende o dia todo e não pode parar para mexer em sistema.",
+    flow: [
+      { title: "Cadastre os serviços", text: "Corte, barba, coloração… com duração, valor e se é gratuito, com sinal ou pago antecipado.", where: "Agendamentos · Tipos de agendamento" },
+      { title: "Monte a equipe e os horários", text: "Dias e horários de cada profissional, pausas de almoço e folgas. Cada serviço diz quem pode atender.", where: "Agendamentos · Equipe e horários" },
+      { title: "Personalize e publique a página", text: "Capa, logo, cor, endereço, WhatsApp e regras (antecedência, confirmação automática). Ligue a chave e o link já funciona.", where: "Agendamentos · Página e link" },
+      { title: "Acompanhe a agenda", text: "Dia, mês e pendentes. Confirme, remarque, cancele ou fale com o cliente pelo WhatsApp.", where: "Agendamentos · Agenda" },
+      { title: "Receba e acompanhe o resultado", text: "Registre os pagamentos e veja o faturamento do mês, as despesas e o resultado.", where: "Faturamento · Despesas" },
+    ],
+    modules: [
+      { name: "Página de agendamento", text: "Link público, sem login, com a sua identidade visual e calendário organizado." },
+      { name: "Agenda por profissional", text: "Visão por dia e por mês, sem choque de horário, com filtro por pessoa." },
+      { name: "Tipos de agendamento", text: "Você escolhe o que oferecer, a duração, o intervalo entre clientes e a cobrança." },
+      { name: "Pix com sinal", text: "Gera o Pix copia e cola com o valor; você confirma o recebimento no painel." },
+      { name: "Clientes", text: "Histórico de visitas, último e próximo agendamento e atalho para o WhatsApp." },
+      { name: "Faturamento", text: "Recebido por forma de pagamento e por profissional, despesas e resultado." },
+      { name: "Equipe", text: "A recepção vê só a agenda e os clientes; financeiro e configurações ficam com quem você liberar." },
+    ],
+    faq: [
+      { q: "O cliente precisa criar conta?", a: "Não. Ele abre o link, escolhe o horário e informa nome e telefone." },
+      { q: "O pagamento é automático?", a: "Não. O sistema mostra o Pix com o valor certo, mas quem confirma que o dinheiro chegou é você, no painel. Cobrança automática exigiria um serviço de pagamentos à parte." },
+    ],
+    steps: ["Escolha o sistema de barbearia e salão.", "Dê o nome do seu negócio.", "Cadastre serviços e equipe e ligue a página."],
+  },
 };

@@ -8,13 +8,14 @@ import type { IconName } from "../components/Icon";
  *   - locacao : pedidos, estoque por período, agenda de retirada/devolução;
  *   - clinica : pacientes, agenda de consultas, prontuário e procedimentos;
  *   - oficina : clientes, veículos, ordens de serviço e peças;
- *   - loja    : vendas no balcão, produtos com estoque, clientes e caixa.
+ *   - loja    : vendas no balcão, produtos com estoque, clientes e caixa;
+ *   - barbearia : barbearias e salões — agendamentos com clientes, equipe, serviços e faturamento.
  *
  * O segmento é gravado no documento do painel (tenants/{codigo}.segment) e
  * decide o menu, o dashboard e quais telas existem. Painéis antigos, criados
  * antes desta divisão, não têm o campo e continuam sendo "locacao".
  */
-export type SegmentId = "locacao" | "clinica" | "oficina" | "loja";
+export type SegmentId = "locacao" | "clinica" | "oficina" | "loja" | "barbearia";
 
 export const DEFAULT_SEGMENT_ID: SegmentId = "locacao";
 
@@ -111,6 +112,22 @@ export const SEGMENTS: SegmentConfig[] = [
     serviceWord: "Produto",
     staffWord: "Vendedor",
     tone: "#6d28d9",
+  },
+  {
+    id: "barbearia",
+    label: "Sistema para Barbearias e Salões",
+    shortLabel: "Barbearia / Salão",
+    audience: "Para barbearias, salões de beleza, estúdios e studios de unhas",
+    tagline: "Seus clientes agendam sozinhos por um link, e você controla a agenda de cada profissional e o faturamento.",
+    icon: "scissors",
+    examples: ["Barbearia", "Salão de beleza", "Manicure e estética", "Studio de sobrancelhas"],
+    highlights: ["Página de agendamento online com link próprio", "Agenda por profissional, sem choque de horário", "Sinal por Pix e faturamento do mês"],
+    companyPlaceholder: "Ex.: Barbearia Dom Corte",
+    signupHeadline: "Sua agenda cheia e organizada, sem ficar respondendo mensagem.",
+    clientWord: "Cliente",
+    serviceWord: "Serviço",
+    staffWord: "Profissional",
+    tone: "#be185d",
   },
 ];
 

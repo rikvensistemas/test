@@ -38,7 +38,8 @@ export default function SegmentFinancial() {
   const { segment, can } = useAuth();
   const isClinic = segment.id === "clinica";
   const isStore = segment.id === "loja";
-  const { payments, appointments, orders, sales } = useSegmentPayments(segment.id);
+  const isBarber = segment.id === "barbearia";
+  const { payments, appointments, orders, sales, bookings } = useSegmentPayments(segment.id);
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [month, setMonth] = useState(todayYMD().slice(0, 7));
 
@@ -58,9 +59,16 @@ export default function SegmentFinancial() {
           .reduce((s, a) => s + Math.max(0, (a.price || 0) - (a.discount || 0) - (a.amountPaid || 0)), 0)
       );
     }
+    if (isBarber) {
+      return round2(
+        bookings
+          .filter((b) => b.status === "concluido" || b.status === "confirmado")
+          .reduce((s, b) => s + Math.max(0, (b.status === "concluido" ? b.price || 0 : b.amountDue || 0) - (b.amountPaid || 0)), 0)
+      );
+    }
     if (isStore) return round2(sales.filter((s) => s.status !== "cancelada").reduce((a, s) => a + Math.max(0, s.openValue || 0), 0));
     return round2(orders.filter((o) => o.status === "pronto" || o.status === "entregue").reduce((s, o) => s + Math.max(0, o.openValue || 0), 0));
-  }, [isClinic, isStore, appointments, orders, sales]);
+  }, [isClinic, isStore, isBarber, appointments, orders, sales, bookings]);
 
   const byMethod = useMemo(() => {
     const m = new Map<string, number>();
@@ -84,7 +92,7 @@ export default function SegmentFinancial() {
       [
         { key: "date", label: "Data" },
         { key: "who", label: isClinic ? "Paciente" : "Cliente" },
-        { key: "what", label: isClinic ? "Procedimento" : isStore ? "Venda" : "Ordem de serviço" },
+        { key: "what", label: isClinic || isBarber ? (isBarber ? "Serviço" : "Procedimento") : isStore ? "Venda" : "Ordem de serviço" },
         { key: "staff", label: segment.staffWord },
         { key: "method", label: "Forma" },
         { key: "amount", label: "Valor (R$)" },
@@ -106,7 +114,7 @@ export default function SegmentFinancial() {
     <div className="space-y-5">
       <PageHeader
         title="Faturamento"
-        subtitle={isClinic ? "Tudo que a clínica recebeu pelas consultas." : isStore ? "Tudo que a loja recebeu nas vendas." : "Tudo que a oficina recebeu pelas ordens de serviço."}
+        subtitle={isBarber ? "Tudo que foi recebido pelos agendamentos." : isClinic ? "Tudo que a clínica recebeu pelas consultas." : isStore ? "Tudo que a loja recebeu nas vendas." : "Tudo que a oficina recebeu pelas ordens de serviço."}
         icon="coins"
       >
         <button className="btn-secondary" onClick={exportExcel} disabled={monthPayments.length === 0}>
@@ -130,7 +138,7 @@ export default function SegmentFinancial() {
           value={brl(toReceive)}
           tone={toReceive > 0 ? "warn" : "neutral"}
           icon="cash"
-          hint={isClinic ? "Consultas atendidas não pagas" : isStore ? "Vendas fiado com saldo" : "OS prontas/entregues em aberto"}
+          hint={isBarber ? "Concluídos em aberto e sinais pendentes" : isClinic ? "Consultas atendidas não pagas" : isStore ? "Vendas fiado com saldo" : "OS prontas/entregues em aberto"}
         />
       </div>
 
@@ -138,7 +146,7 @@ export default function SegmentFinancial() {
         <ChartCard title="Por forma de pagamento" subtitle="Como os clientes pagaram neste mês">
           <BarList rows={byMethod} empty="Nenhum recebimento neste mês." />
         </ChartCard>
-        <ChartCard title={isClinic ? "Por profissional" : isStore ? "Por vendedor" : "Por mecânico"} subtitle="Quanto cada um gerou de receita">
+        <ChartCard title={isClinic || isBarber ? "Por profissional" : isStore ? "Por vendedor" : "Por mecânico"} subtitle="Quanto cada um gerou de receita">
           <BarList rows={byStaff} empty="Nenhum recebimento neste mês." />
         </ChartCard>
       </div>
@@ -153,14 +161,14 @@ export default function SegmentFinancial() {
           )}
         </div>
         {monthPayments.length === 0 ? (
-          <EmptyState icon="cash" title="Nenhum recebimento neste mês" text={isClinic ? "Registre os pagamentos na Agenda de consultas." : isStore ? "Registre vendas na tela de Vendas." : "Registre os pagamentos dentro da ordem de serviço."} />
+          <EmptyState icon="cash" title="Nenhum recebimento neste mês" text={isBarber ? "Registre os pagamentos em AGENDAMENTOS COM CLIENTES." : isClinic ? "Registre os pagamentos na Agenda de consultas." : isStore ? "Registre vendas na tela de Vendas." : "Registre os pagamentos dentro da ordem de serviço."} />
         ) : (
           <table className="table-shell">
             <thead>
               <tr>
                 <th>Data</th>
                 <th>{isClinic ? "Paciente" : "Cliente"}</th>
-                <th>{isClinic ? "Procedimento" : isStore ? "Venda" : "Ordem de serviço"}</th>
+                <th>{isClinic || isBarber ? (isBarber ? "Serviço" : "Procedimento") : isStore ? "Venda" : "Ordem de serviço"}</th>
                 <th>Forma</th>
                 <th className="text-right">Valor</th>
               </tr>

@@ -29,7 +29,9 @@ export type ModuleKey =
   | "storeProducts"
   // Usados pela clínica e pela oficina
   | "staff"
-  | "catalog";
+  | "catalog"
+  // AGENDAMENTOS COM CLIENTES (existe em todos os sistemas)
+  | "bookings";
 
 export type PermissionAction =
   | "view"
@@ -379,11 +381,12 @@ export const EXPENSE_CATEGORY_LABELS: Record<ExpenseCategory, string> = {
 };
 
 /** Categorias de despesa que aparecem no cadastro, conforme o sistema do painel. */
-export const EXPENSE_CATEGORIES_BY_SEGMENT: Record<"locacao" | "clinica" | "oficina" | "loja", ExpenseCategory[]> = {
+export const EXPENSE_CATEGORIES_BY_SEGMENT: Record<"locacao" | "clinica" | "oficina" | "loja" | "barbearia", ExpenseCategory[]> = {
   locacao: ["energia", "internet", "lavanderia", "costureira", "funcionarios", "material", "outras"],
   clinica: ["aluguel", "energia", "internet", "funcionarios", "insumos", "marketing", "impostos", "outras"],
   oficina: ["aluguel", "energia", "internet", "funcionarios", "pecas", "insumos", "marketing", "impostos", "outras"],
   loja: ["aluguel", "energia", "internet", "funcionarios", "mercadoria", "marketing", "impostos", "outras"],
+  barbearia: ["aluguel", "energia", "internet", "funcionarios", "insumos", "marketing", "impostos", "outras"],
 };
 
 export interface Expense {
@@ -741,4 +744,192 @@ export interface Sale {
   notes?: string;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
+}
+
+
+/** =====================================================================
+ *  AGENDAMENTOS COM CLIENTES
+ *  Página pública de agendamento (link externo, sem login) + painel interno.
+ *  Coleções do painel: bookingConfig (doc "main"), bookingServices,
+ *  bookingStaff, bookings e bookingSlots (horários ocupados, sem dados pessoais).
+ *  ===================================================================== */
+
+/** "HH:MM" -> "HH:MM" (início e fim de uma faixa de horário). */
+export interface TimeRange {
+  start: string;
+  end: string;
+}
+
+/** Folga / bloqueio de agenda de uma pessoa da equipe. */
+export interface BookingTimeOff {
+  id: string;
+  date: string; // YYYY-MM-DD
+  allDay: boolean;
+  start?: string;
+  end?: string;
+}
+
+/** Quem atende os clientes: horários de trabalho por dia da semana, pausas e folgas. */
+export interface BookingStaff {
+  id: string;
+  name: string;
+  /** Função / especialidade mostrada na página (ex.: Barbeiro, Esteticista). */
+  role?: string;
+  photoUrl?: string;
+  bio?: string;
+  /** Cor na agenda interna (hex). */
+  color?: string;
+  active: boolean;
+  /** Horários de trabalho: chave "0" (domingo) a "6" (sábado). Dia sem faixa = folga. */
+  weekly: Record<string, TimeRange[]>;
+  /** Pausas diárias (almoço etc.), valem para todos os dias de trabalho. */
+  breaks: TimeRange[];
+  timeOff: BookingTimeOff[];
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export type BookingPaymentMode = "free" | "deposit" | "full";
+
+export const BOOKING_PAYMENT_MODE_LABELS: Record<BookingPaymentMode, string> = {
+  free: "Gratuito (sem cobrança)",
+  deposit: "Cobrar um sinal",
+  full: "Cobrar o valor total",
+};
+
+/** Tipo de agendamento que o cliente pode escolher (corte, consulta, prova, reunião...). */
+export interface BookingService {
+  id: string;
+  name: string;
+  description?: string;
+  category?: string;
+  imageUrl?: string;
+  durationMin: number;
+  /** Intervalo depois do atendimento (limpeza, preparo), em minutos. */
+  bufferMin: number;
+  price: number;
+  paymentMode: BookingPaymentMode;
+  depositType: "fixed" | "percent";
+  depositValue: number;
+  /** Quem pode atender. Vazio = qualquer pessoa ativa da equipe. */
+  staffIds: string[];
+  /** Aparece na página pública? */
+  active: boolean;
+  order?: number;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export type PixKeyType = "cpf" | "cnpj" | "email" | "telefone" | "aleatoria";
+
+export const PIX_KEY_TYPE_LABELS: Record<PixKeyType, string> = {
+  cpf: "CPF",
+  cnpj: "CNPJ",
+  email: "E-mail",
+  telefone: "Telefone",
+  aleatoria: "Chave aleatória",
+};
+
+export interface BookingPixConfig {
+  enabled: boolean;
+  keyType: PixKeyType;
+  key: string;
+  beneficiary: string;
+  city: string;
+  /** Foto do QR Code (opcional). */
+  qrUrl?: string;
+  instructions?: string;
+}
+
+/** Personalização da página pública e regras gerais (documento bookingConfig/main). */
+export interface BookingConfig {
+  enabled: boolean;
+  title: string;
+  subtitle: string;
+  description: string;
+  buttonLabel: string;
+  coverUrl?: string;
+  logoUrl?: string;
+  accent: string; // hex
+  theme: "light" | "dark" | "auto";
+  phone?: string;
+  whatsapp?: string;
+  instagram?: string;
+  address?: string;
+  mapsUrl?: string;
+  policy?: string;
+  successMessage?: string;
+  minAdvanceHours: number;
+  maxDaysAhead: number;
+  /** De quantos em quantos minutos os horários aparecem (múltiplo de 15). */
+  slotStepMin: number;
+  /** true = o agendamento já nasce confirmado; false = o dono aprova. */
+  autoConfirm: boolean;
+  askEmail: boolean;
+  askNotes: boolean;
+  showPrices: boolean;
+  showStaffPhotos: boolean;
+  /** Deixa o cliente escolher "sem preferência" de profissional. */
+  allowAnyStaff: boolean;
+  closedDates: string[];
+  pix: BookingPixConfig;
+  updatedAt?: Timestamp;
+}
+
+export type BookingStatus = "pendente" | "confirmado" | "concluido" | "faltou" | "cancelado";
+
+export const BOOKING_STATUS_LABELS: Record<BookingStatus, string> = {
+  pendente: "Aguardando confirmação",
+  confirmado: "Confirmado",
+  concluido: "Concluído",
+  faltou: "Faltou",
+  cancelado: "Cancelado",
+};
+
+export type BookingPaymentStatus = "nao_exigido" | "pendente" | "informado" | "pago";
+
+export const BOOKING_PAYMENT_STATUS_LABELS: Record<BookingPaymentStatus, string> = {
+  nao_exigido: "Sem cobrança",
+  pendente: "Pagamento pendente",
+  informado: "Pagamento informado",
+  pago: "Pago",
+};
+
+export interface Booking {
+  id: string;
+  /** Código curto para o cliente citar (ex.: K7M2QX). */
+  code: string;
+  clientName: string;
+  clientPhone: string;
+  clientEmail?: string;
+  notes?: string;
+  serviceId: string;
+  serviceName: string;
+  staffId: string;
+  staffName: string;
+  /** O cliente escolheu "sem preferência" e o sistema distribuiu. */
+  staffAny?: boolean;
+  date: string; // YYYY-MM-DD
+  time: string; // HH:MM
+  durationMin: number;
+  bufferMin: number;
+  price: number;
+  /** Valor que precisa ser pago para garantir o horário (sinal ou total). */
+  amountDue: number;
+  paymentStatus: BookingPaymentStatus;
+  payments: SegmentPayment[];
+  amountPaid: number;
+  status: BookingStatus;
+  source: "link" | "painel";
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+/** Horário ocupado (um bloco de 15 min de uma pessoa). Sem nenhum dado do cliente. */
+export interface BookingSlot {
+  id: string;
+  staffId: string;
+  date: string;
+  cell: string; // HHMM
+  bookingId: string;
 }

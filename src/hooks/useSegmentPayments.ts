@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { AppointmentService } from "../services/AppointmentService";
 import { ServiceOrderService } from "../services/ServiceOrderService";
-import { Appointment, Sale, SegmentPayment, ServiceOrder } from "../types";
+import { BookingsService } from "../services/BookingService";
+import { Appointment, Booking, Sale, SegmentPayment, ServiceOrder } from "../types";
 import { SaleService } from "../services/SaleService";
 import { SegmentId } from "../utils/segments";
 
@@ -25,11 +26,13 @@ export function useSegmentPayments(segment: SegmentId) {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [orders, setOrders] = useState<ServiceOrder[]>([]);
   const [sales, setSales] = useState<Sale[]>([]);
+  const [bookings, setBookings] = useState<Booking[]>([]);
 
   useEffect(() => {
     if (segment === "clinica") return AppointmentService.subscribeAll(setAppointments);
     if (segment === "oficina") return ServiceOrderService.subscribeAll(setOrders);
     if (segment === "loja") return SaleService.subscribeAll(setSales);
+    if (segment === "barbearia") return BookingsService.subscribeAll(setBookings);
   }, [segment]);
 
   const payments = useMemo<ReceivedPayment[]>(() => {
@@ -52,8 +55,13 @@ export function useSegmentPayments(segment: SegmentId) {
         .filter((s) => s.status !== "cancelada")
         .flatMap((s) => (s.payments || []).map((p) => ({ ...p, who: s.clientName, what: s.number, staffName: s.sellerName, refId: s.id })));
     }
+    if (segment === "barbearia") {
+      return bookings
+        .filter((b) => b.status !== "cancelado")
+        .flatMap((b) => (b.payments || []).map((p) => ({ ...p, who: b.clientName, what: b.serviceName, staffName: b.staffName, refId: b.id })));
+    }
     return [];
-  }, [segment, appointments, orders, sales]);
+  }, [segment, appointments, orders, sales, bookings]);
 
-  return { payments, appointments, orders, sales };
+  return { payments, appointments, orders, sales, bookings };
 }

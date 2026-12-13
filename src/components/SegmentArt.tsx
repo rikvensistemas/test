@@ -15,6 +15,7 @@ export const ART_GLYPHS: Record<SegmentId, IconName[]> = {
   clinica: ["cross", "heartPulse", "stethoscope", "pill", "thermometer", "droplet", "leaf", "shield"],
   oficina: ["settings", "wrench", "nut", "wheel", "car", "zap", "droplet", "clipboardCheck"],
   loja: ["bag", "tag", "cart", "gift", "barcode", "percent", "store", "coins"],
+  barbearia: ["scissors", "calendarCheck", "clock", "tag", "users", "coins", "calendar", "check"],
 };
 
 /** Posições (em %) das figuras. Espalhadas, com tamanhos e giros diferentes. */
