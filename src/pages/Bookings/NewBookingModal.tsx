@@ -7,6 +7,7 @@ import { amountDueFor, formatPhone, makeBookingCode, staffForService } from "../
 import { brl } from "../../utils/segmentPayments";
 import { SlotPicker } from "./SlotPicker";
 
+import { errorMessage } from "../../utils/errors";
 /** Cria um agendamento pelo painel (balcão / telefone). */
 export function NewBookingModal({
   open,
@@ -102,8 +103,8 @@ export function NewBookingModal({
       });
       onCreated(date);
       onClose();
-    } catch (err: any) {
-      setError(err?.message === "SLOT_TAKEN" ? "Esse horário acabou de ser ocupado. Escolha outro." : err?.message || "Não foi possível salvar.");
+    } catch (err: unknown) {
+      setError(errorMessage(err) === "SLOT_TAKEN" ? "Esse horário acabou de ser ocupado. Escolha outro." : errorMessage(err) || "Não foi possível salvar.");
     } finally {
       setSaving(false);
     }

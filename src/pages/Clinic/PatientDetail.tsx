@@ -12,6 +12,7 @@ import { ageFromBirth, dateBR, todayYMD } from "../../utils/dates";
 import { brl } from "../../utils/segmentPayments";
 import { APPOINTMENT_TONE } from "../../utils/statusTones";
 
+import { errorMessage } from "../../utils/errors";
 type Tab = "prontuario" | "consultas";
 
 const EMPTY_RECORD = {
@@ -95,8 +96,8 @@ export function PatientDetail({ patient, onClose }: { patient: Patient; onClose:
         details: `Prontuário de ${patient.fullName}`,
       });
       setFormOpen(false);
-    } catch (err: any) {
-      setError(err?.message || "Não foi possível salvar a anotação.");
+    } catch (err: unknown) {
+      setError(errorMessage(err) || "Não foi possível salvar a anotação.");
     } finally {
       setSaving(false);
     }

@@ -13,8 +13,7 @@ export const BACKUP_VERSION = 1;
 
 /** Todas as coleções que o sistema usa (ver firestore.rules). */
 export const FIRESTORE_COLLECTIONS: { name: string; label: string }[] = [
-  { name: "users", label: "Usuários (perfis e permissões)" },
-  { name: "employees", label: "Funcionários" },
+  { name: "users", label: "Funcionários (perfis e permissões)" },
   { name: "clients", label: "Clientes" },
   { name: "products", label: "Estoque / produtos" },
   { name: "productHistory", label: "Histórico de produtos" },

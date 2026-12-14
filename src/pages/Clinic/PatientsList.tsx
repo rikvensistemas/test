@@ -9,6 +9,7 @@ import { Patient } from "../../types";
 import { ageFromBirth } from "../../utils/dates";
 import { PatientDetail } from "./PatientDetail";
 
+import { errorMessage } from "../../utils/errors";
 const EMPTY: Omit<Patient, "id" | "createdAt" | "updatedAt"> = {
   fullName: "",
   cpf: "",
@@ -83,8 +84,8 @@ export default function PatientsList() {
       if (editing) await PatientService.update(editing.id, form);
       else await PatientService.create(form);
       setFormOpen(false);
-    } catch (err: any) {
-      setError(err?.message || "Não foi possível salvar.");
+    } catch (err: unknown) {
+      setError(errorMessage(err) || "Não foi possível salvar.");
     } finally {
       setSaving(false);
     }
@@ -94,8 +95,8 @@ export default function PatientsList() {
     if (!toDelete) return;
     try {
       await PatientService.remove(toDelete.id);
-    } catch (err: any) {
-      alert(err?.message || "Não foi possível excluir.");
+    } catch (err: unknown) {
+      alert(errorMessage(err) || "Não foi possível excluir.");
     }
     setToDelete(null);
   }

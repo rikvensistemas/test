@@ -4,6 +4,7 @@ import {
   CLOUDINARY_MAX_MB,
   isCloudinaryConfigured,
 } from "../cloudinary/cloudinaryConfig";
+import { getCurrentTenantId } from "../firebase/tenant";
 
 export const CloudinaryService = {
   /** Envia a imagem ao Cloudinary e devolve a URL https segura. */
@@ -18,7 +19,10 @@ export const CloudinaryService = {
     const body = new FormData();
     body.append("file", file);
     body.append("upload_preset", CLOUDINARY_UPLOAD_PRESET);
-    if (folder) body.append("folder", folder);
+    // Uma pasta por painel. O prefixo antigo sai antes (fotos reenviadas de um backup).
+    const tenant = getCurrentTenantId();
+    const sub = (folder || "geral").replace(/^paineis\/[^/]+\//, "");
+    body.append("folder", tenant ? `paineis/${tenant}/${sub}` : sub);
     const res = await fetch(`https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/image/upload`, {
       method: "POST",
       body,

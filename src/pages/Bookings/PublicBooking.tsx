@@ -23,6 +23,7 @@ import { endTime } from "../../utils/scheduling";
 import { brl } from "../../utils/segmentPayments";
 import { Avatar, groupByCategory, MonthPicker, MONTHS, paymentLabel, PixBlock, Row, Shell, usePrefersDark, WEEK_SHORT } from "./PublicBookingParts";
 
+import { errorMessage } from "../../utils/errors";
 type Step = "servico" | "profissional" | "horario" | "dados" | "pronto";
 const ANY = "any";
 
@@ -199,8 +200,8 @@ export default function PublicBooking() {
       });
       setStep("pronto");
       window.scrollTo({ top: 0, behavior: "smooth" });
-    } catch (e: any) {
-      if (e?.message === SLOT_TAKEN) {
+    } catch (e: unknown) {
+      if (errorMessage(e) === SLOT_TAKEN) {
         setError("Poxa, esse horário acabou de ser reservado por outra pessoa. Escolha outro horário.");
       } else {
         setError("Não foi possível concluir o agendamento agora. Tente outro horário ou fale com o estabelecimento.");

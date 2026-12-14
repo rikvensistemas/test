@@ -14,6 +14,7 @@ import { dateBR, todayYMD } from "../../utils/dates";
 import { brl, newPaymentId, round2, SEGMENT_PAYMENT_METHODS, sumPayments } from "../../utils/segmentPayments";
 import { searchKey } from "../../utils/text";
 
+import { errorMessage } from "../../utils/errors";
 const esc = (v: unknown) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 /** Recibo simples (cabe em folha A4 ou em impressora de bobina). */
@@ -215,8 +216,8 @@ function PosModal({ products, clients, sellerName, onClose, onSold }: { products
     try {
       const draft = { date: todayYMD(), clientId: client?.id, clientName: client?.fullName || "Consumidor", items: cart, discount, payments, sellerName, notes: "" };
       onSold(await SaleService.create(draft));
-    } catch (err: any) {
-      setError(err?.message || "Não foi possível registrar a venda.");
+    } catch (err: unknown) {
+      setError(errorMessage(err) || "Não foi possível registrar a venda.");
       setSaving(false);
     }
   }

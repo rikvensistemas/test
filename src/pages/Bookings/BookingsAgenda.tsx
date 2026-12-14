@@ -16,6 +16,7 @@ import { NewBookingModal } from "./NewBookingModal";
 import { PaymentModal } from "./PaymentModal";
 import { ReminderModal } from "./ReminderModal";
 
+import { errorMessage } from "../../utils/errors";
 type View = "dia" | "proximos" | "mes" | "pendentes";
 type Layout = "auto" | "lista" | "colunas";
 
@@ -125,8 +126,8 @@ export function BookingsAgenda({
     setBusyId(id);
     try {
       await fn();
-    } catch (e: any) {
-      setError(e?.message === "SLOT_TAKEN" ? "Esse horário já está ocupado por outro agendamento." : e?.message?.includes("permission") ? "Você não tem permissão para esta ação." : e?.message || "Não foi possível concluir.");
+    } catch (e: unknown) {
+      setError(errorMessage(e) === "SLOT_TAKEN" ? "Esse horário já está ocupado por outro agendamento." : errorMessage(e).includes("permission") ? "Você não tem permissão para esta ação." : errorMessage(e) || "Não foi possível concluir.");
     } finally {
       setBusyId(null);
     }

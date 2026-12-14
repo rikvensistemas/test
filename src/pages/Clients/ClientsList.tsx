@@ -11,6 +11,7 @@ import { Modal, ConfirmDialog } from "../../components/Modal";
 import { ImageUpload } from "../../components/ImageUpload";
 import { useAuth } from "../../hooks/useAuth";
 
+import { errorMessage } from "../../utils/errors";
 const EMPTY_CLIENT: Omit<Client, "id"> = {
   fullName: "",
   cpf: "",
@@ -218,8 +219,8 @@ export default function ClientsList() {
         await ClientService.create(form);
       }
       setModalOpen(false);
-    } catch (err: any) {
-      setFormError(err?.message || "Não foi possível salvar o cliente. Tente novamente.");
+    } catch (err: unknown) {
+      setFormError(errorMessage(err) || "Não foi possível salvar o cliente. Tente novamente.");
     } finally {
       setSaving(false);
     }
@@ -230,8 +231,8 @@ export default function ClientsList() {
     try {
       await ClientService.remove(toDelete.id);
       setToDelete(null);
-    } catch (err: any) {
-      alert(err?.message || "Não foi possível excluir o cliente.");
+    } catch (err: unknown) {
+      alert(errorMessage(err) || "Não foi possível excluir o cliente.");
     }
   }
 
@@ -250,8 +251,8 @@ export default function ClientsList() {
       setAdjustCreditOpen(false);
       setAdjustCreditAmount(0);
       setAdjustCreditReason("");
-    } catch (err: any) {
-      setAdjustCreditError(err.message || "Erro ao ajustar crédito.");
+    } catch (err: unknown) {
+      setAdjustCreditError(errorMessage(err) || "Erro ao ajustar crédito.");
     } finally {
       setAdjustCreditSaving(false);
     }

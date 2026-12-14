@@ -1,9 +1,9 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { User as FirebaseUser } from "firebase/auth";
 import { AuthService, SUPPORT_KEY } from "../services/AuthService";
-import { emptyPermissions } from "../services/EmployeeService";
+import { EmployeeService, emptyPermissions } from "../services/EmployeeService";
 import { AppUser } from "../types";
-import { TenantMeta, setCurrentTenant } from "../firebase/tenant";
+import { BLOCK_EXPIRED_TRIAL, TRIAL_ENDED_MESSAGE, TenantMeta, isTrialExpired, setCurrentTenant } from "../firebase/tenant";
 import { applyAccent } from "../utils/accent";
 
 interface AuthContextValue {
@@ -65,6 +65,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       applyTenant(null);
       return;
     }
+    if (BLOCK_EXPIRED_TRIAL && isTrialExpired(meta)) {
+      // Teste grátis encerrado: derruba a sessão e avisa na tela de login.
+      try {
+        sessionStorage.setItem("ds_login_notice", TRIAL_ENDED_MESSAGE);
+      } catch {
+        /* sem armazenamento: só desconecta */
+      }
+      await AuthService.logout();
+      setProfile(null);
+      applyTenant(null);
+      return;
+    }
     applyTenant(meta);
     const p = await AuthService.getProfile(uid);
     // Se a conta foi desativada (mesmo com a sessão ainda válida no navegador,
@@ -76,6 +88,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     setProfile(p);
+
+    // Painel original: o admin cria, uma vez por sessão, os registros de
+    // login (`loginLookup`) que faltarem — o login deixou de ler `users`.
+    if (p && meta.legacy && p.role === "admin" && !sessionStorage.getItem("ds_lookup_synced")) {
+      sessionStorage.setItem("ds_lookup_synced", "1");
+      EmployeeService.syncLegacyLoginLookup().catch((err: unknown) => {
+        if (import.meta.env.DEV) console.warn("Não foi possível sincronizar o índice de login:", err);
+      });
+    }
   }
 
   useEffect(() => {
@@ -91,7 +112,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       } catch (err) {
         // Falha ao ler o perfil (rede, regras): não deixa a tela travada em
         // "carregando" — cai para o estado sem perfil.
-        console.warn("Não foi possível carregar o perfil:", err);
+        if (import.meta.env.DEV) console.warn("Não foi possível carregar o perfil:", err);
         setProfile(null);
         applyTenant(null);
       } finally {

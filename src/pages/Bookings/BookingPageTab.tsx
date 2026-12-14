@@ -6,6 +6,7 @@ import { BookingConfig, BookingService, BookingStaff, PixKeyType, PIX_KEY_TYPE_L
 import { bookingPublicUrl, formatPhone } from "../../utils/booking";
 import { dateBR } from "../../utils/dates";
 
+import { errorMessage } from "../../utils/errors";
 const COLORS = ["#2f6fa3", "#0f766e", "#c2410c", "#6d28d9", "#be185d", "#b45309", "#0e7490", "#15803d", "#111827"];
 
 function Toggle({ label, hint, checked, onChange }: { label: string; hint?: string; checked: boolean; onChange: (v: boolean) => void }) {
@@ -66,8 +67,8 @@ export function BookingPageTab({
       await BookingConfigService.save(next);
       setDirty(false);
       setMsg({ tone: "success", text: "Salvo! A página já está atualizada." });
-    } catch (e: any) {
-      setMsg({ tone: "danger", text: e?.message || "Não foi possível salvar." });
+    } catch (e: unknown) {
+      setMsg({ tone: "danger", text: errorMessage(e) || "Não foi possível salvar." });
     } finally {
       setSaving(false);
     }

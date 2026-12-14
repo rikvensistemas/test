@@ -1,6 +1,7 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
+import { BLOCK_EXPIRED_TRIAL } from "../firebase/tenant";
 
 /** Faixa do teste grátis: mostra quantos dias restam (some no painel original). */
 export function TrialBanner() {
@@ -29,7 +30,9 @@ export function TrialBanner() {
       </span>
       <span className="text-mist-500">
         {expired
-          ? "Seus dados continuam guardados. Fale com a RIKVEN para ativar o painel."
+          ? BLOCK_EXPIRED_TRIAL
+            ? "O acesso será encerrado no próximo login. Seus dados continuam guardados — fale com a RIKVEN para ativar."
+            : "Seus dados continuam guardados. Fale com a RIKVEN para ativar o painel."
           : "Use tudo à vontade: pedidos, estoque, agenda, caixa e equipe."}
       </span>
       {isAdmin && (

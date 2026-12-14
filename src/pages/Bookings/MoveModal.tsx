@@ -7,6 +7,7 @@ import { staffForService } from "../../utils/booking";
 import { dateBR } from "../../utils/dates";
 import { SlotPicker } from "./SlotPicker";
 
+import { errorMessage } from "../../utils/errors";
 /** Troca dia, hora e/ou profissional de um agendamento. */
 export function MoveModal({
   booking,
@@ -49,8 +50,8 @@ export function MoveModal({
     try {
       await BookingsService.reschedule(booking, { staffId: person.id, staffName: person.name, date, time });
       onClose();
-    } catch (err: any) {
-      setError(err?.message === "SLOT_TAKEN" ? "Esse horário acabou de ser ocupado. Escolha outro." : err?.message || "Não foi possível remarcar.");
+    } catch (err: unknown) {
+      setError(errorMessage(err) === "SLOT_TAKEN" ? "Esse horário acabou de ser ocupado. Escolha outro." : errorMessage(err) || "Não foi possível remarcar.");
     } finally {
       setSaving(false);
     }

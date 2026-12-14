@@ -7,6 +7,7 @@ import { StaffService } from "../../services/StaffService";
 import { StaffMember } from "../../types";
 import { searchKey } from "../../utils/text";
 
+import { errorMessage } from "../../utils/errors";
 /** Cores para identificar cada profissional na agenda. */
 const COLORS = ["#2f6fa3", "#1f8a62", "#6d52c4", "#b2405a", "#b4741a", "#4a515d"];
 
@@ -66,8 +67,8 @@ export default function StaffPage() {
       if (editing) await StaffService.update(editing.id, data);
       else await StaffService.create(data);
       setOpen(false);
-    } catch (err: any) {
-      setError(err?.message || "Não foi possível salvar.");
+    } catch (err: unknown) {
+      setError(errorMessage(err) || "Não foi possível salvar.");
     } finally {
       setSaving(false);
     }
@@ -78,9 +79,9 @@ export default function StaffPage() {
     try {
       await StaffService.remove(toDelete.id);
       setToDelete(null);
-    } catch (err: any) {
+    } catch (err: unknown) {
       setToDelete(null);
-      alert(err?.message || "Não foi possível excluir.");
+      alert(errorMessage(err) || "Não foi possível excluir.");
     }
   }
 

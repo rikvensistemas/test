@@ -74,13 +74,16 @@ service cloud.firestore {
         && s.date == b.date;
     }
 
-    // Coleção de usuários: leitura aberta de propósito (mesmo sem login), para
-    // que a tela de login consiga descobrir qual e-mail está vinculado a um
-    // nome de usuário ANTES da pessoa estar autenticada. Isso expõe nome de
-    // usuário, e-mail interno e cargo de quem está cadastrado — nunca senha.
-    // Ver seção "Auditoria" do README para uma versão mais restrita futura.
+    // Coleção de usuários do painel original (RIKVEN).
+    // Antes a leitura era aberta (para o login achar o e-mail pelo nome de
+    // usuário). Agora o login usa o índice `loginLookup` (ver no fim do
+    // arquivo) e esta coleção só pode ser lida por quem está logado:
+    //  - cada pessoa lê o PRÓPRIO perfil;
+    //  - o administrador lê (e lista) todos.
+    // Ninguém sem login lê nada aqui.
     match /users/{userId} {
-      allow read: if true;
+      allow get: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
       allow write: if isAdmin();
     }
 
@@ -98,14 +101,12 @@ service cloud.firestore {
 
     // Coleções de cadastro geral: leitura/escrita para usuários autenticados.
     match /clients/{id} {
-      allow read, write: if isSignedIn();
+      allow read, create, update: if isSignedIn();
+      allow delete: if isManagerOrAdmin();
     }
     match /products/{id} {
-      allow read, write: if isSignedIn();
-    }
-    match /employees/{id} {
-      allow read: if isSignedIn();
-      allow write: if isAdmin();
+      allow read, create, update: if isSignedIn();
+      allow delete: if isManagerOrAdmin();
     }
 
     // Configurações sensíveis: só admin altera.
@@ -145,7 +146,10 @@ service cloud.firestore {
       allow read, create, update: if isSignedIn();
       allow delete: if isManagerOrAdmin();
     }
-    match /expenses/{id} { allow read, write: if isSignedIn(); }
+    match /expenses/{id} {
+      allow read, create, update: if isSignedIn();
+      allow delete: if isManagerOrAdmin();
+    }
     match /cashFlow/{id} {
       allow read, create, update: if isSignedIn();
       allow delete: if isAdmin();
@@ -174,7 +178,10 @@ service cloud.firestore {
     }
 
     // Controle de nota fiscal — coleção própria, separada do pedido.
-    match /invoices/{id} { allow read, write: if isSignedIn(); }
+    match /invoices/{id} {
+      allow read, create, update: if isSignedIn();
+      allow delete: if isManagerOrAdmin();
+    }
 
     // =====================================================================
     // PAINÉIS DE EMPRESAS (teste grátis / multi-empresa)
@@ -262,11 +269,13 @@ service cloud.firestore {
         allow update: if tMember(tid) && (request.resource.data.status != 'cancelado' || tManagerOrAdmin(tid));
         allow delete: if tAdmin(tid);
       }
-      match /clients/{id} { allow read, write: if tMember(tid); }
-      match /products/{id} { allow read, write: if tMember(tid); }
-      match /employees/{id} {
-        allow read: if tMember(tid);
-        allow write: if tAdmin(tid);
+      match /clients/{id} {
+        allow read, create, update: if tMember(tid);
+        allow delete: if tManagerOrAdmin(tid);
+      }
+      match /products/{id} {
+        allow read, create, update: if tMember(tid);
+        allow delete: if tManagerOrAdmin(tid);
       }
 
       match /companySettings/{id} {
@@ -297,7 +306,10 @@ service cloud.firestore {
         allow read, create, update: if tMember(tid);
         allow delete: if tManagerOrAdmin(tid);
       }
-      match /expenses/{id} { allow read, write: if tMember(tid); }
+      match /expenses/{id} {
+        allow read, create, update: if tMember(tid);
+        allow delete: if tManagerOrAdmin(tid);
+      }
       match /cashFlow/{id} {
         allow read, create, update: if tMember(tid);
         allow delete: if tAdmin(tid);
@@ -307,12 +319,18 @@ service cloud.firestore {
       match /productHistory/{id} { allow read, write: if tMember(tid); }
       match /customerCredits/{id} { allow read, write: if tMember(tid); }
       match /calendarEvents/{id} { allow read, write: if tMember(tid); }
-      match /invoices/{id} { allow read, write: if tMember(tid); }
+      match /invoices/{id} {
+        allow read, create, update: if tMember(tid);
+        allow delete: if tManagerOrAdmin(tid);
+      }
 
       // ---------------------------------------------------------------
       // SISTEMA PARA CLÍNICAS
       // ---------------------------------------------------------------
-      match /patients/{id} { allow read, write: if tMember(tid); }
+      match /patients/{id} {
+        allow read, create, update: if tMember(tid);
+        allow delete: if tManagerOrAdmin(tid);
+      }
       match /appointments/{id} {
         allow read, create, update: if tMember(tid);
         allow delete: if tManagerOrAdmin(tid);
@@ -327,8 +345,14 @@ service cloud.firestore {
       // ---------------------------------------------------------------
       // SISTEMA PARA OFICINAS
       // ---------------------------------------------------------------
-      match /vehicles/{id} { allow read, write: if tMember(tid); }
-      match /parts/{id} { allow read, write: if tMember(tid); }
+      match /vehicles/{id} {
+        allow read, create, update: if tMember(tid);
+        allow delete: if tManagerOrAdmin(tid);
+      }
+      match /parts/{id} {
+        allow read, create, update: if tMember(tid);
+        allow delete: if tManagerOrAdmin(tid);
+      }
       match /serviceOrders/{id} {
         allow read, create: if tMember(tid);
         allow update: if tMember(tid) && (request.resource.data.status != 'cancelado' || tManagerOrAdmin(tid));
@@ -338,7 +362,10 @@ service cloud.firestore {
       // ---------------------------------------------------------------
       // SISTEMA PARA LOJAS
       // ---------------------------------------------------------------
-      match /storeProducts/{id} { allow read, write: if tMember(tid); }
+      match /storeProducts/{id} {
+        allow read, create, update: if tMember(tid);
+        allow delete: if tManagerOrAdmin(tid);
+      }
       match /sales/{id} {
         allow read, create: if tMember(tid);
         // Cancelar uma venda (devolve estoque) só gerente ou administrador.
@@ -347,8 +374,14 @@ service cloud.firestore {
       }
 
       // Cadastros usados pela clínica e pela oficina.
-      match /staff/{id} { allow read, write: if tMember(tid); }
-      match /services/{id} { allow read, write: if tMember(tid); }
+      match /staff/{id} {
+        allow read, create, update: if tMember(tid);
+        allow delete: if tManagerOrAdmin(tid);
+      }
+      match /services/{id} {
+        allow read, create, update: if tMember(tid);
+        allow delete: if tManagerOrAdmin(tid);
+      }
 
       // ---------------------------------------------------------------
       // AGENDAMENTOS COM CLIENTES (todos os sistemas) — ver comentário
@@ -389,18 +422,23 @@ service cloud.firestore {
       allow get: if isSignedIn() && request.auth.uid == uid;
     }
 
-    // Índice usado SÓ para o login achar o e-mail de um usuário do painel
-    // (chave = codigo-da-empresa__usuario). Só dá para ler um registro
-    // sabendo a chave inteira; listar é bloqueado.
+    // Índice usado SÓ para o login achar o e-mail de um usuário
+    // (chave = codigo-da-empresa__usuario; no painel original, rikven__usuario).
+    // Só dá para ler um registro sabendo a chave inteira; listar é bloqueado.
+    // No painel original (tenantId 'rikven') quem grava é o admin da raiz.
     match /loginLookup/{key} {
       allow get: if true;
       allow create: if isSignedIn()
         && request.resource.data.keys().hasOnly(['tenantId', 'uid', 'email'])
         && request.resource.data.tenantId is string
         && key.matches('^' + request.resource.data.tenantId + '__.+')
-        && ((request.auth.uid == request.resource.data.uid && bootstrapping(request.resource.data.tenantId))
-            || tAdmin(request.resource.data.tenantId));
-      allow update, delete: if isSignedIn() && tAdmin(resource.data.tenantId);
+        && ((request.resource.data.tenantId == 'rikven' && isAdmin())
+            || (request.resource.data.tenantId != 'rikven'
+                && ((request.auth.uid == request.resource.data.uid && bootstrapping(request.resource.data.tenantId))
+                    || tAdmin(request.resource.data.tenantId))));
+      allow update, delete: if isSignedIn()
+        && ((resource.data.tenantId == 'rikven' && isAdmin())
+            || (resource.data.tenantId != 'rikven' && tAdmin(resource.data.tenantId)));
     }
   }
 }

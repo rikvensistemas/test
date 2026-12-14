@@ -11,6 +11,7 @@ import { CatalogItem } from "../../types";
 import { brl } from "../../utils/segmentPayments";
 import { searchKey } from "../../utils/text";
 
+import { errorMessage } from "../../utils/errors";
 const EMPTY: Omit<CatalogItem, "id" | "createdAt" | "updatedAt"> = {
   name: "",
   photoUrl: "",
@@ -70,8 +71,8 @@ export default function CatalogPage() {
       if (editing) await CatalogItemService.update(editing.id, data);
       else await CatalogItemService.create(data);
       setOpen(false);
-    } catch (err: any) {
-      setError(err?.message || "Não foi possível salvar.");
+    } catch (err: unknown) {
+      setError(errorMessage(err) || "Não foi possível salvar.");
     } finally {
       setSaving(false);
     }

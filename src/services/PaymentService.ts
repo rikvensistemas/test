@@ -11,7 +11,8 @@ import {
 } from "firebase/firestore";
 import { signInWithEmailAndPassword, signOut } from "firebase/auth";
 import { db } from "../firebase/firebaseConfig";
-import { tcol, tdoc, tdocIn } from "../firebase/tenant";
+import { tcol, tdoc, tdocIn, getCurrentTenantId } from "../firebase/tenant";
+import { sharedListener } from "./sharedListener";
 import { getSecondaryAuth, getSecondaryDb } from "../firebase/secondaryAuth";
 import { AuthService } from "./AuthService";
 import { Order, Payment, PaymentMethod } from "../types";
@@ -21,11 +22,13 @@ import { StockSyncService } from "./StockSyncService";
 const paymentsCol = () => tcol("payments");
 
 export const PaymentService = {
-  subscribeAll(callback: (payments: Payment[]) => void) {
-    const q = query(paymentsCol(), orderBy("date", "desc"));
-    return onSnapshot(q, (snap) => {
-      callback(snap.docs.map((d) => ({ id: d.id, ...(d.data() as any) })) as Payment[]);
-    });
+  subscribeAll(callback: (rows: Payment[]) => void) {
+    return sharedListener<Payment>(`${getCurrentTenantId()}/payments`, (next, fail) => {
+      const q = query(paymentsCol(), orderBy("date", "desc"));
+      return onSnapshot(q, (snap) => {
+        next(snap.docs.map((d) => ({ id: d.id, ...(d.data() as any) })) as Payment[]);
+      }, fail);
+    }, callback);
   },
 
   /** Escuta os pagamentos de um único pedido (sem orderBy, para não exigir

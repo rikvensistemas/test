@@ -70,10 +70,11 @@ export const TenantService = {
     let credential;
     try {
       credential = await createUserWithEmailAndPassword(secAuth, input.email.trim(), input.password);
-    } catch (err: any) {
-      if (err?.code === "auth/email-already-in-use") throw new Error("Esse e-mail já tem uma conta. Use outro e-mail ou entre no painel existente.");
-      if (err?.code === "auth/invalid-email") throw new Error("E-mail inválido.");
-      if (err?.code === "auth/weak-password") throw new Error("Senha fraca. Use ao menos 6 caracteres.");
+    } catch (err: unknown) {
+      const code = (err as { code?: string } | null)?.code;
+      if (code === "auth/email-already-in-use") throw new Error("Esse e-mail já tem uma conta. Use outro e-mail ou entre no painel existente.");
+      if (code === "auth/invalid-email") throw new Error("E-mail inválido.");
+      if (code === "auth/weak-password") throw new Error("Senha fraca. Use ao menos 6 caracteres.");
       throw new Error("Não foi possível criar a conta. Tente novamente.");
     }
     const uid = credential.user.uid;

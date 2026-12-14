@@ -23,6 +23,7 @@ import { endTime, findAppointmentConflict } from "../../utils/scheduling";
 import { brl, newPaymentId, round2, SEGMENT_PAYMENT_METHODS } from "../../utils/segmentPayments";
 import { APPOINTMENT_TONE } from "../../utils/statusTones";
 
+import { errorMessage } from "../../utils/errors";
 type Form = {
   patientId: string;
   staffId: string;
@@ -213,8 +214,8 @@ export default function AppointmentsPage() {
       }
       setDay(form.date);
       setFormOpen(false);
-    } catch (err: any) {
-      setError(err?.message || "Não foi possível salvar a consulta.");
+    } catch (err: unknown) {
+      setError(errorMessage(err) || "Não foi possível salvar a consulta.");
     } finally {
       setSaving(false);
     }

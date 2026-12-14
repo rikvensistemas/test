@@ -10,6 +10,7 @@ import {
 } from "../../services/BackupService";
 import { isCloudinaryConfigured } from "../../cloudinary/cloudinaryConfig";
 
+import { errorMessage } from "../../utils/errors";
 const CONFIRM_WORD = "IMPORTAR";
 
 function ProgressBar({ p }: { p: Progress | null }) {
@@ -65,8 +66,8 @@ export default function DatabasePage() {
         text: `Backup gerado: ${res.filename} — ${docs} registro(s) e ${res.manifest.images.downloaded} imagem(ns).`,
         warnings: res.warnings,
       });
-    } catch (err: any) {
-      setExportMsg({ ok: false, text: err?.message || "Não foi possível gerar o backup.", warnings: [] });
+    } catch (err: unknown) {
+      setExportMsg({ ok: false, text: errorMessage(err) || "Não foi possível gerar o backup.", warnings: [] });
     } finally {
       setExporting(false);
       setExportProgress(null);
@@ -88,8 +89,8 @@ export default function DatabasePage() {
       setSelected(p.collections.filter((c) => c.known && c.name !== "users").map((c) => c.name));
       setReupload(false);
       setMode("add");
-    } catch (err: any) {
-      setImportError(err?.message || "Não foi possível ler este arquivo.");
+    } catch (err: unknown) {
+      setImportError(errorMessage(err) || "Não foi possível ler este arquivo.");
     } finally {
       setAnalyzing(false);
     }
@@ -105,8 +106,8 @@ export default function DatabasePage() {
       setReport(r);
       setPreview(null);
       setConfirmText("");
-    } catch (err: any) {
-      setImportError(err?.message || "A importação falhou.");
+    } catch (err: unknown) {
+      setImportError(errorMessage(err) || "A importação falhou.");
     } finally {
       setImporting(false);
       setImportProgress(null);

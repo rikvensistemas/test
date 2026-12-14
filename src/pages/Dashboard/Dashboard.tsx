@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ClientService } from "../../services/ClientService";
+import { useCollectionCount } from "../../hooks/useCollectionCount";
 import { ProductService } from "../../services/ProductService";
 import { OrderService } from "../../services/OrderService";
 import { CashFlowService } from "../../services/CashFlowService";
 import { PaymentService } from "../../services/PaymentService";
-import { Client, Order, OrderStatus, ORDER_STATUS_LABELS, PAYMENT_METHOD_LABELS, Product, CashRegister, Payment } from "../../types";
+import { Order, OrderStatus, ORDER_STATUS_LABELS, PAYMENT_METHOD_LABELS, Product, CashRegister, Payment } from "../../types";
 import { OrderStatusBadge } from "../../components/StatusBadge";
 import { DashboardStagePanel } from "../../components/DashboardStagePanel";
 import { useAuth } from "../../hooks/useAuth";
@@ -17,10 +17,11 @@ import { StatCard } from "../../components/StatCard";
 import { PageHeader } from "../../components/PageHeader";
 import { Icon } from "../../components/Icon";
 
+import { errorMessage } from "../../utils/errors";
 export default function Dashboard() {
   const navigate = useNavigate();
   const { user, can, isAdmin, niche } = useAuth();
-  const [clients, setClients] = useState<Client[]>([]);
+  const clientCount = useCollectionCount("clients");
   const [products, setProducts] = useState<Product[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [cashRegs, setCashRegs] = useState<CashRegister[]>([]);
@@ -34,13 +35,11 @@ export default function Dashboard() {
   const isManagerOrAdmin = isAdmin || user?.role === "manager";
 
   useEffect(() => {
-    const u1 = ClientService.subscribeAll(setClients);
     const u2 = ProductService.subscribeAll(setProducts);
     const u3 = OrderService.subscribeAll(setOrders);
     const u4 = CashFlowService.subscribeForDate(CashFlowService.todayId(), setCashRegs);
     const u5 = PaymentService.subscribeAll(setPayments);
     return () => {
-      u1();
       u2();
       u3();
       u4();
@@ -173,8 +172,8 @@ export default function Dashboard() {
   async function handleStatusChange(order: Order, status: OrderStatus) {
     try {
       await OrderService.update(order.id, { status }, { id: user!.id, name: user!.name });
-    } catch (err: any) {
-      alert(err.message || "Não foi possível alterar o status deste pedido.");
+    } catch (err: unknown) {
+      alert(errorMessage(err) || "Não foi possível alterar o status deste pedido.");
     }
   }
 
@@ -274,7 +273,7 @@ export default function Dashboard() {
           onClick={() => navigate("/clientes")}
           value={
             <>
-              {clients.length} <span className="text-base font-semibold text-mist-500">cliente{clients.length === 1 ? "" : "s"}</span>
+              {clientCount ?? "…"} <span className="text-base font-semibold text-mist-500">cliente{clientCount === 1 ? "" : "s"}</span>
             </>
           }
         />

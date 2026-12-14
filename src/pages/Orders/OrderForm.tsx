@@ -25,6 +25,7 @@ import { measureSpecFor, missingMeasures, cleanMeasures, MeasureSpec } from "../
 import { useAuth } from "../../hooks/useAuth";
 import { ClientPicker } from "../../components/ClientPicker";
 
+import { errorMessage } from "../../utils/errors";
 export function OrderForm({
   existingOrder,
   onSaved,
@@ -340,8 +341,8 @@ export function OrderForm({
       setConflicts(found);
       setConflictsAcknowledged(false);
       setConflictCheckDone(true);
-    } catch (err: any) {
-      setErrorMsg(err.message || "Não foi possível verificar a disponibilidade agora. Tente de novo.");
+    } catch (err: unknown) {
+      setErrorMsg(errorMessage(err) || "Não foi possível verificar a disponibilidade agora. Tente de novo.");
     } finally {
       setCheckingConflicts(false);
     }
@@ -449,9 +450,9 @@ export function OrderForm({
           setSaving(false);
           return;
         }
-      } catch (err: any) {
+      } catch (err: unknown) {
         setSaving(false);
-        setErrorMsg(err.message || "Não foi possível verificar a disponibilidade agora. Tente de novo.");
+        setErrorMsg(errorMessage(err) || "Não foi possível verificar a disponibilidade agora. Tente de novo.");
         return;
       }
       setSaving(false);
@@ -598,8 +599,8 @@ export function OrderForm({
       );
 
       onSaved();
-    } catch (err: any) {
-      setErrorMsg(err.message || "Erro ao salvar pedido.");
+    } catch (err: unknown) {
+      setErrorMsg(errorMessage(err) || "Erro ao salvar pedido.");
     } finally {
       setSaving(false);
     }

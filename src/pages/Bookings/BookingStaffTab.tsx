@@ -8,6 +8,7 @@ import { defaultWeekly, WEEKDAYS } from "../../utils/booking";
 import { dateBR } from "../../utils/dates";
 import { timeToMin } from "../../utils/scheduling";
 
+import { errorMessage } from "../../utils/errors";
 type Form = Omit<BookingStaff, "id" | "createdAt" | "updatedAt">;
 
 const COLORS = ["#2f6fa3", "#0f766e", "#c2410c", "#6d28d9", "#be185d", "#b45309", "#0e7490", "#15803d"];
@@ -102,8 +103,8 @@ export function BookingStaffTab({ staff }: { staff: BookingStaff[] }) {
       if (editing) await BookingStaffService.update(editing.id, data);
       else await BookingStaffService.create(data);
       setOpen(false);
-    } catch (err: any) {
-      setError(err?.message || "Não foi possível salvar.");
+    } catch (err: unknown) {
+      setError(errorMessage(err) || "Não foi possível salvar.");
     } finally {
       setSaving(false);
     }
@@ -319,8 +320,8 @@ export function BookingStaffTab({ staff }: { staff: BookingStaff[] }) {
           try {
             await BookingStaffService.remove(toDelete.id);
             setToDelete(null);
-          } catch (e: any) {
-            setDeleteError(e?.message || "Erro ao excluir.");
+          } catch (e: unknown) {
+            setDeleteError(errorMessage(e) || "Erro ao excluir.");
           }
         }}
       />

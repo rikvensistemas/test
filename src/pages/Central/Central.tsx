@@ -6,6 +6,7 @@ import { NICHES, NicheId, getNiche } from "../../utils/niches";
 import { SEGMENTS, SegmentId, getSegment } from "../../utils/segments";
 import { LEGACY_TENANT_ID } from "../../firebase/tenant";
 
+import { errorMessage } from "../../utils/errors";
 type Filter = "todos" | "ativos" | "desativados" | "teste" | "vencidos";
 
 const fmt = (d: Date | null) => (d ? d.toLocaleDateString("pt-BR") : "—");
@@ -50,8 +51,8 @@ function CentralLogin() {
     try {
       await CentralService.login(email, password);
       window.location.reload();
-    } catch (err: any) {
-      setError(err?.message || "Não foi possível entrar.");
+    } catch (err: unknown) {
+      setError(errorMessage(err) || "Não foi possível entrar.");
     } finally {
       setBusy(false);
     }
@@ -94,8 +95,8 @@ function Panels() {
     setError(null);
     try {
       setRows(await CentralService.listPanels());
-    } catch (e: any) {
-      setError("Não foi possível listar os painéis. Confira se as regras do Firestore foram publicadas. " + (e?.message || ""));
+    } catch (e: unknown) {
+      setError("Não foi possível listar os painéis. Confira se as regras do Firestore foram publicadas. " + (errorMessage(e) || ""));
     } finally {
       setLoadingRows(false);
     }
@@ -108,8 +109,8 @@ function Panels() {
     try {
       await fn();
       await load();
-    } catch (e: any) {
-      setError(e?.message || "Não foi possível concluir a ação.");
+    } catch (e: unknown) {
+      setError(errorMessage(e) || "Não foi possível concluir a ação.");
     } finally {
       setBusyId(null);
     }
@@ -305,8 +306,8 @@ function CreateDialog({ onClose, onCreated }: { onClose: () => void; onCreated: 
     try {
       setDone(await CentralService.createPanel({ panelName, segment, niche, email, code }));
       onCreated();
-    } catch (err: any) {
-      setError(err?.message || "Não foi possível criar o painel.");
+    } catch (err: unknown) {
+      setError(errorMessage(err) || "Não foi possível criar o painel.");
     } finally {
       setBusy(false);
     }
@@ -379,8 +380,8 @@ function DeleteDialog({ panel, onClose, onDeleted }: { panel: PanelRow; onClose:
     try {
       await CentralService.deletePanel(panel.id);
       onDeleted();
-    } catch (e: any) {
-      setError(e?.message || "Não foi possível excluir.");
+    } catch (e: unknown) {
+      setError(errorMessage(e) || "Não foi possível excluir.");
       setBusy(false);
     }
   }

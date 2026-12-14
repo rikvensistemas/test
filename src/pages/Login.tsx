@@ -7,6 +7,7 @@ import { ThemeToggle } from "../components/ThemeToggle";
 import { AuthService, getLastTenantCode } from "../services/AuthService";
 import { useAuth } from "../hooks/useAuth";
 
+import { errorMessage } from "../utils/errors";
 export default function Login() {
   const navigate = useNavigate();
   const { isAuthenticated } = useAuth();
@@ -14,7 +15,15 @@ export default function Login() {
   const [companyCode, setCompanyCode] = useState(() => (params.get("empresa") || getLastTenantCode()).toLowerCase());
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(() => {
+    try {
+      const notice = sessionStorage.getItem("ds_login_notice");
+      if (notice) sessionStorage.removeItem("ds_login_notice");
+      return notice;
+    } catch {
+      return null;
+    }
+  });
   const [loading, setLoading] = useState(false);
 
   const [resetOpen, setResetOpen] = useState(false);
@@ -34,8 +43,8 @@ export default function Login() {
     try {
       await AuthService.login(username, password, companyCode);
       navigate("/");
-    } catch (err: any) {
-      setError(err.message || "Não foi possível entrar.");
+    } catch (err: unknown) {
+      setError(errorMessage(err) || "Não foi possível entrar.");
     } finally {
       setLoading(false);
     }
@@ -49,8 +58,8 @@ export default function Login() {
     try {
       const email = await AuthService.resetPassword(resetUsername, companyCode);
       setResetMsg(`Enviamos um link de redefinição de senha para ${email}.`);
-    } catch (err: any) {
-      setResetError(err.message || "Não foi possível enviar o e-mail de redefinição.");
+    } catch (err: unknown) {
+      setResetError(errorMessage(err) || "Não foi possível enviar o e-mail de redefinição.");
     } finally {
       setResetLoading(false);
     }

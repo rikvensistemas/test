@@ -9,8 +9,8 @@ import { EmptyState, Pill } from "../../components/ui";
 import { useAuth } from "../../hooks/useAuth";
 import { useSegmentPayments } from "../../hooks/useSegmentPayments";
 import { AppointmentService } from "../../services/AppointmentService";
-import { PatientService } from "../../services/PatientService";
-import { AppointmentStatus, APPOINTMENT_STATUS_LABELS, Patient } from "../../types";
+import { useCollectionCount } from "../../hooks/useCollectionCount";
+import { AppointmentStatus, APPOINTMENT_STATUS_LABELS } from "../../types";
 import { dateBR, parseLocalDate, todayYMD } from "../../utils/dates";
 import { endTime } from "../../utils/scheduling";
 import { brl, round2 } from "../../utils/segmentPayments";
@@ -23,9 +23,8 @@ export default function ClinicDashboard() {
   const go = (to: string) => () => navigate(to);
   const { user, can } = useAuth();
   const { appointments, payments } = useSegmentPayments("clinica");
-  const [patients, setPatients] = useState<Patient[]>([]);
+  const patientCount = useCollectionCount("patients");
 
-  useEffect(() => PatientService.subscribeAll(setPatients), []);
 
   const today = todayYMD();
   const month = today.slice(0, 7);
@@ -78,7 +77,7 @@ export default function ClinicDashboard() {
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Consultas hoje" value={data.todayList.length} tone="steel" icon="calendar" hint={`${data.done} concluída(s)`} onClick={showAppts("Consultas hoje", data.todayList)} />
         <StatCard label="Aguardando atendimento" value={data.waiting} tone={data.waiting > 0 ? "champagne" : "neutral"} icon="clock" hint="Agendadas ou confirmadas hoje" onClick={showAppts("Aguardando atendimento", data.todayList.filter((a) => a.status === "agendado" || a.status === "confirmado"))} />
-        <StatCard label="Pacientes" value={patients.length} tone="neutral" icon="users" hint="Cadastrados" onClick={can("patients", "view") ? () => navigate("/pacientes") : undefined} />
+        <StatCard label="Pacientes" value={patientCount ?? "…"} tone="neutral" icon="users" hint="Cadastrados" onClick={can("patients", "view") ? () => navigate("/pacientes") : undefined} />
         {can("financial", "view") ? (
           <StatCard label={`Recebido ${per.label}`} value={brl(data.receivedMonth)} tone="success" icon="coins" hint={data.toReceive > 0 ? `${brl(data.toReceive)} a receber` : "Nada pendente"} onClick={showReceived} />
         ) : (

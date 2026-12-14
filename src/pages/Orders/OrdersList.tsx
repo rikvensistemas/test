@@ -28,6 +28,7 @@ import { DateField, DateMarker } from "../../components/DateField";
 import { OrderDateKey, ORDER_DATE_LABELS, dateBounds, dateWarnings, firstDateError, validateOrderDates } from "../../utils/orderDates";
 import type { ConflictInfo } from "../../services/OrderService";
 
+import { errorMessage } from "../../utils/errors";
 function onlyDigits(v: string) {
   return v.replace(/\D/g, "");
 }
@@ -187,8 +188,8 @@ export default function OrdersList() {
         { id: user!.id, name: user!.name }
       );
       setDatesOrder(null);
-    } catch (err: any) {
-      setDatesError(err.message || "Erro ao salvar as datas.");
+    } catch (err: unknown) {
+      setDatesError(errorMessage(err) || "Erro ao salvar as datas.");
     } finally {
       setDatesSaving(false);
     }
@@ -197,8 +198,8 @@ export default function OrdersList() {
   async function handleStatusChange(order: Order, status: OrderStatus) {
     try {
       await OrderService.update(order.id, { status }, { id: user!.id, name: user!.name });
-    } catch (err: any) {
-      alert(err.message || "Não foi possível alterar o status deste pedido.");
+    } catch (err: unknown) {
+      alert(errorMessage(err) || "Não foi possível alterar o status deste pedido.");
     }
   }
 
@@ -222,8 +223,8 @@ export default function OrdersList() {
         { id: user!.id, name: user!.name }
       );
       setCancelTarget(null);
-    } catch (err: any) {
-      setCancelAuthError(err.message || "Não foi possível cancelar o pedido.");
+    } catch (err: unknown) {
+      setCancelAuthError(errorMessage(err) || "Não foi possível cancelar o pedido.");
     } finally {
       setCancelAuthLoading(false);
     }
@@ -255,8 +256,8 @@ export default function OrdersList() {
         return;
       }
       await run(data);
-    } catch (err: any) {
-      setDocError(err.message || "Erro ao gerar documento.");
+    } catch (err: unknown) {
+      setDocError(errorMessage(err) || "Erro ao gerar documento.");
     } finally {
       setDocBusy(null);
     }
@@ -381,8 +382,8 @@ export default function OrdersList() {
         { id: user!.id, name: user!.name }
       );
       setDeleteTargetPayment(null);
-    } catch (err: any) {
-      setAdminAuthError(err.message || "Não foi possível excluir o pagamento.");
+    } catch (err: unknown) {
+      setAdminAuthError(errorMessage(err) || "Não foi possível excluir o pagamento.");
     } finally {
       setAdminAuthLoading(false);
     }
@@ -406,8 +407,8 @@ export default function OrdersList() {
         { id: user!.id, name: user!.name }
       );
       setPaymentOrder(null);
-    } catch (err: any) {
-      setPaymentError(err.message || "Erro ao registrar pagamento.");
+    } catch (err: unknown) {
+      setPaymentError(errorMessage(err) || "Erro ao registrar pagamento.");
     } finally {
       setPaymentSaving(false);
     }

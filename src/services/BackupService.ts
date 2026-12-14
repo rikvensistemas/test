@@ -24,6 +24,7 @@ import {
   uniquePaths,
 } from "../utils/backupFormat";
 
+import { errorMessage } from "../utils/errors";
 export interface Progress {
   phase: string;
   message: string;
@@ -98,8 +99,8 @@ async function exportBackup(
       counts[c.name] = documents.length;
       allDocs.push(...documents);
       entries.push({ path: `${folder}/firestore/${c.name}.json`, data: textToBytes(JSON.stringify(file, null, 2)) });
-    } catch (err: any) {
-      warnings.push(`Não foi possível ler "${c.name}": ${err?.message || err}`);
+    } catch (err: unknown) {
+      warnings.push(`Não foi possível ler "${c.name}": ${errorMessage(err) || String(err)}`);
     }
   }
   onProgress({ phase: "firestore", message: "Banco de dados lido.", done: total, total });
@@ -123,9 +124,9 @@ async function exportBackup(
         entries.push({ path: `${folder}/cloudinary/imagens/${rel}`, data });
         imageList.push({ url, file: `imagens/${rel}` });
         downloaded++;
-      } catch (err: any) {
-        imageList.push({ url, file: null, error: String(err?.message || err) });
-        warnings.push(`Imagem não baixada (${rel}): ${err?.message || err}`);
+      } catch (err: unknown) {
+        imageList.push({ url, file: null, error: String(errorMessage(err) || String(err)) });
+        warnings.push(`Imagem não baixada (${rel}): ${errorMessage(err) || String(err)}`);
       }
       done++;
       onProgress({ phase: "cloudinary", message: `Baixando imagens… (${done}/${found})`, done, total: found });
@@ -319,9 +320,9 @@ async function importBackup(
           const f = new File([bytes as any], name, { type: mimeFromName(name) });
           urlMap.set(url, await CloudinaryService.uploadImage(f, folderPath));
           report.images.uploaded++;
-        } catch (err: any) {
+        } catch (err: unknown) {
           report.images.failed++;
-          report.errors.push(`Imagem ${zf.path}: ${err?.message || err}`);
+          report.errors.push(`Imagem ${zf.path}: ${errorMessage(err) || String(err)}`);
         }
         done++;
         onProgress({ phase: "cloudinary", message: `Reenviando imagens… (${done}/${urls.length})`, done, total: urls.length });
@@ -342,8 +343,8 @@ async function importBackup(
     if (addOnly) {
       try {
         existing = new Set((await getDocs(tcol(c.name))).docs.map((d) => d.id));
-      } catch (err: any) {
-        report.errors.push(`Não foi possível conferir "${c.name}": ${err?.message || err}`);
+      } catch (err: unknown) {
+        report.errors.push(`Não foi possível conferir "${c.name}": ${errorMessage(err) || String(err)}`);
         line.failed = preview.files.get(c.name)!.documents.length;
         continue;
       }
@@ -387,9 +388,9 @@ async function importBackup(
           try {
             await setDoc(tdoc(c.name, x.id), x.data);
             line.written++;
-          } catch (err: any) {
+          } catch (err: unknown) {
             line.failed++;
-            if (report.errors.length < 30) report.errors.push(`${c.name}/${x.id}: ${err?.message || err}`);
+            if (report.errors.length < 30) report.errors.push(`${c.name}/${x.id}: ${errorMessage(err) || String(err)}`);
           }
         }
       }

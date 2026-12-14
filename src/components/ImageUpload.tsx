@@ -4,6 +4,7 @@ import { isCloudinaryConfigured } from "../cloudinary/cloudinaryConfig";
 import { compressImage } from "../utils/imageCompress";
 import { ZoomableImage } from "./ImageLightbox";
 
+import { errorMessage } from "../utils/errors";
 interface Props {
   value?: string;
   onChange: (url: string) => void;
@@ -33,8 +34,8 @@ export function ImageUpload({ value = "", onChange, folder, maxKB = 100 }: Props
       }
       setStatus("Enviando...");
       onChange(await CloudinaryService.uploadImage(toSend, folder));
-    } catch (err: any) {
-      setError(err?.message || "Erro ao enviar a imagem.");
+    } catch (err: unknown) {
+      setError(errorMessage(err) || "Erro ao enviar a imagem.");
     } finally {
       setStatus("");
       setUploading(false);

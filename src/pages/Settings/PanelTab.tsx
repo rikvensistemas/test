@@ -6,6 +6,7 @@ import { getNiche } from "../../utils/niches";
 import { Icon } from "../../components/Icon";
 import { ImageUpload } from "../../components/ImageUpload";
 
+import { errorMessage } from "../../utils/errors";
 type ThemeDefault = "light" | "dark" | "auto";
 
 /** Aba "Painel": o administrador define nome da empresa, logo, cor de destaque e tema do painel. */
@@ -39,8 +40,8 @@ export default function PanelTab() {
       await TenantService.updateBranding({ panelName: name, accent, logoUrl, themeDefault });
       await refreshTenant();
       setMsg({ type: "ok", text: "Painel atualizado." });
-    } catch (err: any) {
-      setMsg({ type: "err", text: err?.message || "Não foi possível salvar." });
+    } catch (err: unknown) {
+      setMsg({ type: "err", text: errorMessage(err) || "Não foi possível salvar." });
     } finally {
       setSaving(false);
     }

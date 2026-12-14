@@ -15,18 +15,21 @@ import {
   where,
 } from "firebase/firestore";
 import { db } from "../firebase/firebaseConfig";
-import { tcol, tdoc } from "../firebase/tenant";
+import { tcol, tdoc, getCurrentTenantId } from "../firebase/tenant";
+import { sharedListener } from "./sharedListener";
 import { Client } from "../types";
 
 const clientsCol = () => tcol("clients");
 
 export const ClientService = {
   /** Escuta a lista de clientes em tempo real (usado nas telas de listagem). */
-  subscribeAll(callback: (clients: Client[]) => void) {
-    const q = query(clientsCol(), orderBy("fullName", "asc"));
-    return onSnapshot(q, (snap) => {
-      callback(snap.docs.map((d) => ({ id: d.id, ...(d.data() as any) })) as Client[]);
-    });
+  subscribeAll(callback: (rows: Client[]) => void) {
+    return sharedListener<Client>(`${getCurrentTenantId()}/clients`, (next, fail) => {
+      const q = query(clientsCol(), orderBy("fullName", "asc"));
+      return onSnapshot(q, (snap) => {
+        next(snap.docs.map((d) => ({ id: d.id, ...(d.data() as any) })) as Client[]);
+      }, fail);
+    }, callback);
   },
 
   async getById(id: string): Promise<Client | null> {

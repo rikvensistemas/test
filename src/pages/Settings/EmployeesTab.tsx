@@ -4,6 +4,7 @@ import { AppUser, ModuleKey, PermissionAction, Permissions, UserRole, ROLE_LABEL
 import { Modal } from "../../components/Modal";
 import { useAuth } from "../../hooks/useAuth";
 
+import { errorMessage } from "../../utils/errors";
 const MODULE_LABELS: Record<ModuleKey, string> = {
   dashboard: "Dashboard",
   clients: "Clientes",
@@ -137,8 +138,8 @@ export default function EmployeesTab() {
       setPassword("");
       setRole("seller");
       setCreatePermissions(defaultSellerPermissions(segment.id));
-    } catch (err: any) {
-      setError(err.message || "Erro ao criar funcionário.");
+    } catch (err: unknown) {
+      setError(errorMessage(err) || "Erro ao criar funcionário.");
     } finally {
       setSaving(false);
     }

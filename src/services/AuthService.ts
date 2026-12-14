@@ -5,20 +5,14 @@ import {
   sendPasswordResetEmail,
   User as FirebaseUser,
 } from "firebase/auth";
-import {
-  collection,
-  doc,
-  getDoc,
-  getDocs,
-  query,
-  where,
-  limit,
-  Timestamp,
-} from "firebase/firestore";
+import { doc, getDoc, Timestamp } from "firebase/firestore";
 import { auth, db } from "../firebase/firebaseConfig";
 import {
   LEGACY_TENANT_ID,
   LEGACY_TENANT_META,
+  BLOCK_EXPIRED_TRIAL,
+  TRIAL_ENDED_MESSAGE,
+  isTrialExpired,
   TenantMeta,
   getCurrentTenantId,
   setCurrentTenantId,
@@ -100,23 +94,13 @@ export const AuthService = {
     const tenantId = getCurrentTenantId();
     if (!tenantId) return null;
 
-    // Painel original (RIKVEN): continua achando pelo cadastro de usuários.
-    if (tenantId === LEGACY_TENANT_ID) {
-      const q = query(
-        collection(db, "users"),
-        where("loginUsername", "==", username.trim()),
-        limit(1)
-      );
-      const snap = await getDocs(q);
-      if (snap.empty) return null;
-      const data = snap.docs[0].data() as AppUser;
-      return data.email ?? null;
-    }
-
-    // Demais painéis: índice público (só leitura direta, sem listar ninguém).
+    // Todos os painéis (inclusive o original, rikven): índice público
+    // `loginLookup` — só leitura direta pela chave, sem listar ninguém.
+    // A coleção `users` não é mais legível sem login.
     const snap = await getDoc(doc(db, "loginLookup", loginLookupKey(tenantId, username)));
     if (!snap.exists()) return null;
-    return ((snap.data() as any).email as string) ?? null;
+    const email = (snap.data() as { email?: unknown }).email;
+    return typeof email === "string" ? email : null;
   },
 
   /** Descobre a qual painel o usuário logado pertence e carrega os dados dele. */
@@ -209,6 +193,13 @@ export const AuthService = {
       const tSnap = await getDoc(doc(db, "tenants", tenantCode));
       if (tSnap.exists() && (tSnap.data() as any).suspended === true) {
         throw new Error("Este painel está desativado. Fale com o suporte da RIKVEN.");
+      }
+      if (BLOCK_EXPIRED_TRIAL && tSnap.exists()) {
+        const d = tSnap.data() as { plan?: string; trialEndsAt?: Timestamp };
+        const ends = d.trialEndsAt && typeof d.trialEndsAt.toDate === "function" ? d.trialEndsAt.toDate() : null;
+        if (isTrialExpired({ legacy: false, plan: d.plan === "active" ? "active" : "trial", trialEndsAt: ends })) {
+          throw new Error(TRIAL_ENDED_MESSAGE);
+        }
       }
     }
     const lock = this.isLockedOut(username);

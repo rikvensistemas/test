@@ -10,6 +10,7 @@ import { SEGMENTS, SegmentId, getSegment, isSegmentId } from "../../utils/segmen
 import { SegmentArt } from "../../components/SegmentArt";
 import { TRIAL_DAYS, TenantService, validateCode, validateUsername } from "../../services/TenantService";
 
+import { errorMessage } from "../../utils/errors";
 type CodeState = "idle" | "checking" | "free" | "taken" | "invalid";
 
 export default function Signup() {
@@ -108,9 +109,9 @@ export default function Signup() {
         password,
       });
       navigate("/", { replace: true });
-    } catch (err: any) {
+    } catch (err: unknown) {
       creating.current = false;
-      setError(err?.message || "Não foi possível criar o painel.");
+      setError(errorMessage(err) || "Não foi possível criar o painel.");
     } finally {
       setBusy(false);
     }

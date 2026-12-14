@@ -14,6 +14,7 @@ import { brl } from "../../utils/segmentPayments";
 import { SERVICE_ORDER_TONE } from "../../utils/statusTones";
 import { useNavigate } from "react-router-dom";
 
+import { errorMessage } from "../../utils/errors";
 type Form = { fullName: string; cpf: string; phone: string; whatsapp: string; email: string; city: string; neighborhood: string; address: string; notes: string };
 const EMPTY: Form = { fullName: "", cpf: "", phone: "", whatsapp: "", email: "", city: "", neighborhood: "", address: "", notes: "" };
 
@@ -91,8 +92,8 @@ export default function CustomersList() {
         await ClientService.create({ ...form, cep: "", availableCredit: 0 });
       }
       setOpen(false);
-    } catch (err: any) {
-      setError(err?.message || "Não foi possível salvar.");
+    } catch (err: unknown) {
+      setError(errorMessage(err) || "Não foi possível salvar.");
     } finally {
       setSaving(false);
     }
@@ -102,8 +103,8 @@ export default function CustomersList() {
     if (!toDelete) return;
     try {
       await ClientService.remove(toDelete.id);
-    } catch (err: any) {
-      alert(err?.message || "Não foi possível excluir.");
+    } catch (err: unknown) {
+      alert(errorMessage(err) || "Não foi possível excluir.");
     }
     setToDelete(null);
   }

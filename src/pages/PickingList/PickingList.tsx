@@ -20,6 +20,7 @@ import { RangeCalendar } from "../../components/RangeCalendar";
 import { ADJUSTABLE_STATUSES, Piece, adjustedKeys, orderPieces } from "../../utils/adjustments";
 import { useAuth } from "../../hooks/useAuth";
 
+import { errorMessage } from "../../utils/errors";
 function dateBR(v?: string) {
   if (!v) return "—";
   return v.split("-").reverse().join("/");
@@ -265,8 +266,8 @@ export default function PickingList() {
     setSaving(o.id);
     try {
       await OrderService.setPiecesAdjusted(o.id, list.map((p) => p.key), value, productById, { id: user!.id, name: user!.name });
-    } catch (err: any) {
-      alert(err.message || "Não foi possível salvar o ajuste.");
+    } catch (err: unknown) {
+      alert(errorMessage(err) || "Não foi possível salvar o ajuste.");
     } finally {
       setSaving(null);
     }

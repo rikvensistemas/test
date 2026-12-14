@@ -6,6 +6,7 @@ import {
   Firestore,
 } from "firebase/firestore";
 import { db } from "./firebaseConfig";
+import { closeSharedListeners } from "../services/sharedListener";
 import { DEFAULT_NICHE_ID, NicheId } from "../utils/niches";
 import { DEFAULT_SEGMENT_ID, SegmentId } from "../utils/segments";
 
@@ -29,6 +30,22 @@ import { DEFAULT_SEGMENT_ID, SegmentId } from "../utils/segments";
  */
 
 export const LEGACY_TENANT_ID = "rikven";
+
+/**
+ * REGRA DO TESTE GRÁTIS: quando o teste de um painel acaba (plano "trial" com
+ * data vencida), o painel é BLOQUEADO — o login é recusado e quem está logado
+ * é desconectado. Os dados continuam guardados; a RIKVEN reativa pela Central
+ * (ativar o plano ou estender o teste). Para voltar a só AVISAR (sem bloquear),
+ * troque para false: o TrialBanner continua mostrando o aviso.
+ */
+export const BLOCK_EXPIRED_TRIAL = true;
+export const TRIAL_ENDED_MESSAGE =
+  "O período de teste deste painel terminou. Seus dados continuam guardados — fale com a RIKVEN para ativar o painel.";
+
+/** Teste vencido? (painel original e painéis assinantes nunca vencem.) */
+export function isTrialExpired(meta: { legacy?: boolean; plan?: string; trialEndsAt?: Date | null }): boolean {
+  return !meta.legacy && meta.plan === "trial" && !!meta.trialEndsAt && meta.trialEndsAt.getTime() <= Date.now();
+}
 
 export interface TenantMeta {
   id: string;
@@ -65,12 +82,14 @@ let currentId: string | null = null;
 let currentMeta: TenantMeta | null = null;
 
 export function setCurrentTenant(meta: TenantMeta | null) {
+  if ((meta?.id ?? null) !== currentId) closeSharedListeners();
   currentMeta = meta;
   currentId = meta ? meta.id : null;
 }
 
 /** Só troca o id (usado no login, antes de o painel ser carregado). */
 export function setCurrentTenantId(id: string | null) {
+  if (id !== currentId) closeSharedListeners();
   currentId = id;
   if (!id || currentMeta?.id !== id) currentMeta = null;
 }

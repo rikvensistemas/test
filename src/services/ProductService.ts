@@ -14,7 +14,8 @@ import {
   where,
 } from "firebase/firestore";
 import { db } from "../firebase/firebaseConfig";
-import { tcol, tdoc } from "../firebase/tenant";
+import { tcol, tdoc, getCurrentTenantId } from "../firebase/tenant";
+import { sharedListener } from "./sharedListener";
 import { Product, ProductStatus } from "../types";
 
 const productsCol = () => tcol("products");
@@ -32,11 +33,13 @@ export function computeStatus(p: Partial<Product>): ProductStatus {
 }
 
 export const ProductService = {
-  subscribeAll(callback: (products: Product[]) => void) {
-    const q = query(productsCol(), orderBy("name", "asc"));
-    return onSnapshot(q, (snap) => {
-      callback(snap.docs.map((d) => ({ id: d.id, ...(d.data() as any) })) as Product[]);
-    });
+  subscribeAll(callback: (rows: Product[]) => void) {
+    return sharedListener<Product>(`${getCurrentTenantId()}/products`, (next, fail) => {
+      const q = query(productsCol(), orderBy("name", "asc"));
+      return onSnapshot(q, (snap) => {
+        next(snap.docs.map((d) => ({ id: d.id, ...(d.data() as any) })) as Product[]);
+      }, fail);
+    }, callback);
   },
 
   async getById(id: string): Promise<Product | null> {

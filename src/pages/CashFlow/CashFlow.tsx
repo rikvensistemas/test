@@ -7,6 +7,7 @@ import { CashRegister, Order, Payment } from "../../types";
 import { Modal, ConfirmDialog } from "../../components/Modal";
 import { useAuth } from "../../hooks/useAuth";
 
+import { errorMessage } from "../../utils/errors";
 function money(v: number) {
   return (v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 }
@@ -70,8 +71,8 @@ export default function CashFlow() {
       await CashFlowService.open(dateId, openingBalance, { id: user!.id, name: user!.name });
       setOpenModal(false);
       setOpeningBalance(0);
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err: unknown) {
+      setError(errorMessage(err));
     }
   }
 
@@ -83,8 +84,8 @@ export default function CashFlow() {
       const inflow = summaryFor(closeTarget).systemInflow;
       await CashFlowService.close(closeTarget.id, closingBalanceInput, inflow, { id: user!.id, name: user!.name });
       setCloseTarget(null);
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err: unknown) {
+      setError(errorMessage(err));
     }
   }
 
@@ -102,8 +103,8 @@ export default function CashFlow() {
       setEntryTarget(null);
       setEntryAmount(0);
       setEntryDescription("");
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err: unknown) {
+      setError(errorMessage(err));
     }
   }
 

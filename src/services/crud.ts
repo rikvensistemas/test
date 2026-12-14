@@ -1,5 +1,6 @@
 import { addDoc, deleteDoc, onSnapshot, orderBy, OrderByDirection, query, serverTimestamp, updateDoc } from "firebase/firestore";
-import { tcol, tdoc } from "../firebase/tenant";
+import { tcol, tdoc, getCurrentTenantId } from "../firebase/tenant";
+import { sharedListener } from "./sharedListener";
 
 /** O Firestore recusa campos com valor `undefined` — tira todos antes de gravar. */
 export function clean<T extends Record<string, any>>(data: T): T {
@@ -18,10 +19,12 @@ export function clean<T extends Record<string, any>>(data: T): T {
 export function makeCrud<T extends { id: string }>(name: string, orderField: string, direction: OrderByDirection = "asc") {
   return {
     subscribeAll(callback: (rows: T[]) => void) {
-      const q = query(tcol(name), orderBy(orderField, direction));
-      return onSnapshot(q, (snap) => {
-        callback(snap.docs.map((d) => ({ id: d.id, ...(d.data() as any) })) as T[]);
-      });
+      return sharedListener<T>(`${getCurrentTenantId()}/${name}`, (next, fail) => {
+        const q = query(tcol(name), orderBy(orderField, direction));
+        return onSnapshot(q, (snap) => {
+          next(snap.docs.map((d) => ({ id: d.id, ...(d.data() as any) })) as T[]);
+        }, fail);
+      }, callback);
     },
 
     async create(data: Omit<T, "id" | "createdAt" | "updatedAt">) {

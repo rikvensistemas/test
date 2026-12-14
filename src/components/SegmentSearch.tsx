@@ -40,7 +40,12 @@ export function SegmentSearch() {
   const [open, setOpen] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
 
+  // Só lê o banco quando alguém realmente pesquisa.
+  const [active, setActive] = useState(false);
+  if (!active && term.trim().length >= 2) setActive(true);
+
   useEffect(() => {
+    if (!active) return;
     if (isClinic) {
       const u1 = PatientService.subscribeAll(setPatients);
       const u2 = AppointmentService.subscribeAll(setAppointments);
@@ -67,7 +72,7 @@ export function SegmentSearch() {
       u2();
       u3();
     };
-  }, [isClinic, isStore]);
+  }, [active, isClinic, isStore]);
 
   useEffect(() => {
     function onClickOutside(e: MouseEvent) {

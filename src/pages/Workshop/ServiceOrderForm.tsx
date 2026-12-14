@@ -27,6 +27,7 @@ import { brl, newPaymentId, round2, SEGMENT_PAYMENT_METHODS } from "../../utils/
 import { itemsTotal, orderTotals, partsTotal, servicesTotal } from "../../utils/serviceOrderTotals";
 import { SERVICE_ORDER_TONE } from "../../utils/statusTones";
 
+import { errorMessage } from "../../utils/errors";
 interface Props {
   /** OS existente (edição) ou null (nova). */
   order: ServiceOrder | null;
@@ -138,8 +139,8 @@ export function ServiceOrderForm({ order, initial, clients, vehicles, staff, ser
       if (order) await ServiceOrderService.save(order, draft);
       else await ServiceOrderService.create(draft);
       onClose();
-    } catch (err: any) {
-      setError(err?.message || "Não foi possível salvar a ordem de serviço.");
+    } catch (err: unknown) {
+      setError(errorMessage(err) || "Não foi possível salvar a ordem de serviço.");
     } finally {
       setSaving(false);
     }

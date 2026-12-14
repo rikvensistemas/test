@@ -8,6 +8,7 @@ import { amountDueFor, MAX_BOOKING_MIN } from "../../utils/booking";
 import { SegmentId } from "../../utils/segments";
 import { brl } from "../../utils/segmentPayments";
 
+import { errorMessage } from "../../utils/errors";
 type Form = Omit<BookingService, "id" | "createdAt" | "updatedAt">;
 
 const EMPTY: Form = {
@@ -96,8 +97,8 @@ export function BookingServicesTab({ services, staff, segment }: { services: Boo
       if (editing) await BookingServiceTypes.update(editing.id, data);
       else await BookingServiceTypes.create(data);
       setOpen(false);
-    } catch (err: any) {
-      setError(err?.message || "Não foi possível salvar.");
+    } catch (err: unknown) {
+      setError(errorMessage(err) || "Não foi possível salvar.");
     } finally {
       setSaving(false);
     }

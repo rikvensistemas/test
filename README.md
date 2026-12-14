@@ -166,3 +166,25 @@ Aba **AGENDAMENTOS COM CLIENTES** (`/agendamentos-clientes`, módulo `bookings`)
 
 **Importante ao publicar:** publique o `firestore.rules` atualizado. Sem isso a página pública e a criação de painéis
 `barbearia` serão negadas. Depois teste no Console do Firebase (aba Regras → Simulador) ou faça um agendamento de teste.
+
+---
+
+## Segurança — o que as regras garantem (e o que não)
+
+**Painel original (RIKVEN) e painéis novos**
+
+- `users` (raiz) **não é mais legível sem login**: cada pessoa lê o próprio perfil e só o admin lista/escreve. O login por nome de usuário usa o índice público `loginLookup` (chave `codigo__usuario`; no painel original, `rikven__usuario`), que só permite leitura direta pela chave.
+- Funcionários ficam sempre na coleção **`users`**. Não existe mais a coleção `employees` (regras, backup e exclusão de painel foram alinhados).
+- Permissões finas por módulo (ver/criar/editar por tela) são aplicadas **na interface** (`ProtectedRoute`, `useAuth().can()`). No Firestore a garantia é por **role** e por **isolamento de painel**: cancelar pedido/venda, excluir cadastros, pagamentos, despesas e notas fiscais exigem gerente/admin; excluir caixa, pedidos, vendas e ordens de serviço exige admin; configurações são só do admin.
+- **Bloqueio de tentativas de login** (5 tentativas / 15 min) é guardado no `localStorage` do navegador: serve para desencorajar erro de digitação, **não é proteção real** contra ataque (basta limpar o storage ou trocar de aparelho). Proteção real exige backend (Cloud Function / App Check / limite no Auth).
+- **Aprovação de admin** (cancelar pedido, excluir pagamento): a senha do aprovador é digitada na sessão do operador e usada numa segunda instância do Firebase (`secondaryAuth`), descartada em seguida. É um risco operacional conhecido; evolução futura: Custom Claims ou Cloud Function.
+- **Teste grátis**: ao vencer, o painel é bloqueado (login recusado e sessão encerrada). Controlado por `BLOCK_EXPIRED_TRIAL` em `src/firebase/tenant.ts`; com `false` só aparece o aviso. O painel original e painéis `active` nunca vencem.
+
+**Ao empacotar/entregar o projeto:** não inclua a pasta `.git` (use `git archive` ou exclua ao zipar). Nunca coloque API Secret do Cloudinary nem service account. No Cloudinary, restrinja o *upload preset unsigned* (tipos de arquivo, tamanho, pasta).
+
+### Ordem de publicação (migração do painel original)
+
+1. Publique o **app** novo (build) — o admin do painel original, ao entrar, cria os registros `loginLookup` dos funcionários que ainda não tinham.
+2. Publique o `firestore.rules` no Console do Firebase.
+   - Atenção: se publicar as regras **antes** de o admin entrar uma vez com o app novo, ninguém do painel original consegue logar (falta o `loginLookup`). Por isso: regras só depois do passo 1 — e o passo 1 precisa das regras novas de `loginLookup` para gravar. Caminho seguro: (a) publicar primeiro **apenas o bloco `loginLookup`** novo mantendo `/users` com `allow read: if true` temporariamente, (b) admin entra uma vez, (c) publicar o arquivo completo.
+3. Teste: login no painel original, login em um tenant, criar funcionário nos dois, backup e exclusão de painel de teste na Central.

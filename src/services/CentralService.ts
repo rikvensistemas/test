@@ -20,7 +20,7 @@ export interface PanelRow {
 
 /** Coleções que ficam dentro de tenants/{código}. */
 const SUBCOLLECTIONS = [
-  "orders", "clients", "products", "employees", "companySettings", "contractSettings",
+  "orders", "clients", "products", "companySettings", "contractSettings",
   "withdrawalSettings", "logs", "payments", "expenses", "cashFlow", "reports",
   "notifications", "productHistory", "customerCredits", "calendarEvents", "invoices", "users",
   // clínica

@@ -8,16 +8,27 @@ import { Client, Order, Product } from "../types";
 
 export function GlobalSearch() {
   const navigate = useNavigate();
-  const [clients, setClients] = useState<Client[]>([]);
-  const [products, setProducts] = useState<Product[]>([]);
-  const [orders, setOrders] = useState<Order[]>([]);
+  const [clients, setClients] = useState<Client[] | null>(null);
+  const [products, setProducts] = useState<Product[] | null>(null);
+  const [orders, setOrders] = useState<Order[] | null>(null);
   const [term, setTerm] = useState("");
   const [open, setOpen] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => ClientService.subscribeAll(setClients), []);
-  useEffect(() => ProductService.subscribeAll(setProducts), []);
-  useEffect(() => OrderService.subscribeAll(setOrders), []);
+  // Só lê o banco quando alguém realmente pesquisa.
+  const [active, setActive] = useState(false);
+  if (!active && term.trim().length >= 2) setActive(true);
+  const loading = !clients || !products || !orders;
+
+  useEffect(() => {
+    if (!active) return;
+    const stops = [
+      ClientService.subscribeAll(setClients),
+      ProductService.subscribeAll(setProducts),
+      OrderService.subscribeAll(setOrders),
+    ];
+    return () => stops.forEach((stop) => stop());
+  }, [active]);
 
   useEffect(() => {
     function onClickOutside(e: MouseEvent) {
@@ -30,9 +41,9 @@ export function GlobalSearch() {
   const results = useMemo(() => {
     if (term.trim().length < 2) return { clients: [], products: [], orders: [] };
     return {
-      clients: ClientService.search(clients, term).slice(0, 5),
-      products: ProductService.search(products, term).slice(0, 5),
-      orders: OrderService.search(orders, term).slice(0, 5),
+      clients: ClientService.search(clients ?? [], term).slice(0, 5),
+      products: ProductService.search(products ?? [], term).slice(0, 5),
+      orders: OrderService.search(orders ?? [], term).slice(0, 5),
     };
   }, [term, clients, products, orders]);
 
@@ -57,7 +68,7 @@ export function GlobalSearch() {
       />
       {open && term.trim().length >= 2 && (
         <div className="absolute top-full mt-1 left-0 right-0 card p-2 max-h-96 overflow-y-auto z-40 shadow-xl">
-          {!hasResults && <p className="text-xs text-mist-500 px-2 py-2">Nenhum resultado para "{term}".</p>}
+          {!hasResults && <p className="text-xs text-mist-500 px-2 py-2">{loading ? "Buscando..." : `Nenhum resultado para "${term}".`}</p>}
 
           {results.clients.length > 0 && (
             <div className="mb-2">

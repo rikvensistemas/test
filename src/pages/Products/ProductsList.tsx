@@ -15,6 +15,7 @@ import { useAuth } from "../../hooks/useAuth";
 import { exportTableExcel, importExcelFile, ExportColumn } from "../../services/ExportService";
 import { formatName, normalizeName } from "../../utils/text";
 
+import { errorMessage } from "../../utils/errors";
 const brl = (v?: number) => (v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 const EXCEL_COLUMNS: ExportColumn[] = [
@@ -172,8 +173,8 @@ export default function ProductsList() {
       // tenham sido alterados agora.
       await StockSyncService.recomputeForProduct(productId);
       setModalOpen(false);
-    } catch (err: any) {
-      setFormError(err?.message || "Não foi possível salvar o produto. Tente novamente.");
+    } catch (err: unknown) {
+      setFormError(errorMessage(err) || "Não foi possível salvar o produto. Tente novamente.");
     } finally {
       setSaving(false);
     }
@@ -199,8 +200,8 @@ export default function ProductsList() {
     try {
       await ProductService.moveQuantity(moveProduct.id, moveFrom, moveTo, moveQty);
       setMoveProduct(null);
-    } catch (err: any) {
-      setMoveError(err.message || "Erro ao mover estoque.");
+    } catch (err: unknown) {
+      setMoveError(errorMessage(err) || "Erro ao mover estoque.");
     } finally {
       setMoveSaving(false);
     }
@@ -216,8 +217,8 @@ export default function ProductsList() {
     try {
       await ProductService.remove(toDelete.id);
       setToDelete(null);
-    } catch (err: any) {
-      alert(err?.message || "Não foi possível excluir o produto.");
+    } catch (err: unknown) {
+      alert(errorMessage(err) || "Não foi possível excluir o produto.");
     }
   }
 
@@ -391,8 +392,8 @@ export default function ProductsList() {
         return { code, name, data, action: "create" };
       });
       setImportRows(parsed);
-    } catch (err: any) {
-      setImportError(err.message || "Não foi possível ler esse arquivo. Confirme que é um .xlsx, .xls ou .csv válido.");
+    } catch (err: unknown) {
+      setImportError(errorMessage(err) || "Não foi possível ler esse arquivo. Confirme que é um .xlsx, .xls ou .csv válido.");
     } finally {
       setImporting(false);
     }
@@ -411,8 +412,8 @@ export default function ProductsList() {
         }
       }
       setImportRows(null);
-    } catch (err: any) {
-      setImportError(err.message || "Erro ao importar. Nenhuma linha restante foi processada.");
+    } catch (err: unknown) {
+      setImportError(errorMessage(err) || "Erro ao importar. Nenhuma linha restante foi processada.");
     } finally {
       setImporting(false);
     }

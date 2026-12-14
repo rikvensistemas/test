@@ -6,6 +6,7 @@ import { Booking, PAYMENT_METHOD_LABELS, SegmentPaymentMethod } from "../../type
 import { dateBR, todayYMD } from "../../utils/dates";
 import { brl, newPaymentId, round2, SEGMENT_PAYMENT_METHODS } from "../../utils/segmentPayments";
 
+import { errorMessage } from "../../utils/errors";
 /** Registra e remove pagamentos de um agendamento. */
 export function PaymentModal({ booking, onClose, userName, onError }: { booking: Booking | null; onClose: () => void; userName?: string; onError: (m: string) => void }) {
   const [amount, setAmount] = useState(0);
@@ -27,8 +28,8 @@ export function PaymentModal({ booking, onClose, userName, onError }: { booking:
     try {
       await BookingsService.addPayment(b, { id: newPaymentId(), date: todayYMD(), amount: round2(amount), method, registeredByName: userName });
       setAmount(0);
-    } catch (e: any) {
-      onError(e?.message || "Não foi possível registrar o pagamento.");
+    } catch (e: unknown) {
+      onError(errorMessage(e) || "Não foi possível registrar o pagamento.");
     }
   }
 

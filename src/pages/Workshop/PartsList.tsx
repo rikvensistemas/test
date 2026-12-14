@@ -12,6 +12,7 @@ import { PartService } from "../../services/PartService";
 import { Part } from "../../types";
 import { brl, round2 } from "../../utils/segmentPayments";
 
+import { errorMessage } from "../../utils/errors";
 type Form = { photoUrl: string; code: string; name: string; brand: string; supplier: string; location: string; costValue: number; saleValue: number; quantity: number; minQuantity: number };
 const EMPTY: Form = { photoUrl: "", code: "", name: "", brand: "", supplier: "", location: "", costValue: 0, saleValue: 0, quantity: 0, minQuantity: 1 };
 
@@ -69,8 +70,8 @@ export default function PartsList() {
       if (editing) await PartService.update(editing.id, data);
       else await PartService.create(data);
       setOpen(false);
-    } catch (err: any) {
-      setError(err?.message || "Não foi possível salvar.");
+    } catch (err: unknown) {
+      setError(errorMessage(err) || "Não foi possível salvar.");
     } finally {
       setSaving(false);
     }

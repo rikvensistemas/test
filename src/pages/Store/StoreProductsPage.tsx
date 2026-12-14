@@ -12,6 +12,7 @@ import { StoreProductService } from "../../services/StoreProductService";
 import { StoreProduct } from "../../types";
 import { brl, round2 } from "../../utils/segmentPayments";
 
+import { errorMessage } from "../../utils/errors";
 type Form = { photoUrl: string; code: string; name: string; category: string; costValue: number; saleValue: number; quantity: number; minQuantity: number; active: boolean };
 const EMPTY: Form = { photoUrl: "", code: "", name: "", category: "", costValue: 0, saleValue: 0, quantity: 0, minQuantity: 1, active: true };
 
@@ -73,8 +74,8 @@ export default function StoreProductsPage() {
       if (editing) await StoreProductService.update(editing.id, data);
       else await StoreProductService.create(data);
       setOpen(false);
-    } catch (err: any) {
-      setError(err?.message || "Não foi possível salvar.");
+    } catch (err: unknown) {
+      setError(errorMessage(err) || "Não foi possível salvar.");
     } finally {
       setSaving(false);
     }

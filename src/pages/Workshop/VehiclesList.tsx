@@ -12,6 +12,7 @@ import { dateBR } from "../../utils/dates";
 import { brl } from "../../utils/segmentPayments";
 import { SERVICE_ORDER_TONE } from "../../utils/statusTones";
 
+import { errorMessage } from "../../utils/errors";
 const FUELS = ["Flex", "Gasolina", "Etanol", "Diesel", "GNV", "Híbrido", "Elétrico"];
 type Form = { clientId: string; plate: string; brand: string; model: string; year: string; color: string; fuel: string; km: string; chassis: string; notes: string };
 const EMPTY: Form = { clientId: "", plate: "", brand: "", model: "", year: "", color: "", fuel: "", km: "", chassis: "", notes: "" };
@@ -86,8 +87,8 @@ export default function VehiclesList() {
       if (editing) await VehicleService.update(editing.id, data);
       else await VehicleService.create(data);
       setOpen(false);
-    } catch (err: any) {
-      setError(err?.message || "Não foi possível salvar.");
+    } catch (err: unknown) {
+      setError(errorMessage(err) || "Não foi possível salvar.");
     } finally {
       setSaving(false);
     }
@@ -97,8 +98,8 @@ export default function VehiclesList() {
     if (!toDelete) return;
     try {
       await VehicleService.remove(toDelete.id);
-    } catch (err: any) {
-      alert(err?.message || "Não foi possível excluir.");
+    } catch (err: unknown) {
+      alert(errorMessage(err) || "Não foi possível excluir.");
     }
     setToDelete(null);
   }

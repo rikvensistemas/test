@@ -14,7 +14,8 @@ import {
 } from "firebase/firestore";
 import { signInWithEmailAndPassword, signOut } from "firebase/auth";
 import { db } from "../firebase/firebaseConfig";
-import { isLegacyTenant, tcol, tdoc, tdocIn } from "../firebase/tenant";
+import { isLegacyTenant, tcol, tdoc, tdocIn, getCurrentTenantId } from "../firebase/tenant";
+import { sharedListener } from "./sharedListener";
 import { getSecondaryAuth, getSecondaryDb } from "../firebase/secondaryAuth";
 import { Order, OrderItem, OrderStatus, Product } from "../types";
 import { LogService } from "./LogService";
@@ -77,11 +78,13 @@ function rangesOverlap(aStart?: string, aEnd?: string, bStart?: string, bEnd?: s
 }
 
 export const OrderService = {
-  subscribeAll(callback: (orders: Order[]) => void) {
-    const q = query(ordersCol(), orderBy("createdAt", "desc"));
-    return onSnapshot(q, (snap) => {
-      callback(snap.docs.map((d) => ({ id: d.id, ...(d.data() as any) })) as Order[]);
-    });
+  subscribeAll(callback: (rows: Order[]) => void) {
+    return sharedListener<Order>(`${getCurrentTenantId()}/orders`, (next, fail) => {
+      const q = query(ordersCol(), orderBy("createdAt", "desc"));
+      return onSnapshot(q, (snap) => {
+        next(snap.docs.map((d) => ({ id: d.id, ...(d.data() as any) })) as Order[]);
+      }, fail);
+    }, callback);
   },
 
   /** Pedidos de um cliente, em tempo real, do mais recente para o mais antigo.

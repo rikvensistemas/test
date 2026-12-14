@@ -24,7 +24,7 @@ export const LogService = {
         createdAt: serverTimestamp(),
       });
     } catch (err) {
-      console.warn("Não foi possível gravar o log:", err);
+      if (import.meta.env.DEV) console.warn("Não foi possível gravar o log:", err);
     }
   },
 

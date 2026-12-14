@@ -1,7 +1,7 @@
 import { createUserWithEmailAndPassword, signOut } from "firebase/auth";
-import { collection, doc, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc } from "firebase/firestore";
+import { collection, doc, getDoc, getDocs, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc } from "firebase/firestore";
 import { db } from "../firebase/firebaseConfig";
-import { getCurrentTenantId, isLegacyTenant, tcol, tdoc } from "../firebase/tenant";
+import { LEGACY_TENANT_ID, getCurrentTenantId, isLegacyTenant, tcol, tdoc } from "../firebase/tenant";
 import { getSecondaryAuth } from "../firebase/secondaryAuth";
 import { AppUser, ModuleKey, PermissionAction, Permissions, UserRole } from "../types";
 import { LogService } from "./LogService";
@@ -137,12 +137,13 @@ export const EmployeeService = {
       createdAt: serverTimestamp(),
     });
 
-    // Painéis novos: o funcionário precisa ser "achado" pelo login e ligado ao painel.
-    const tenantId = getCurrentTenantId();
-    if (tenantId && !isLegacyTenant(tenantId)) {
+    // Todos os painéis (inclusive o original): o login acha o e-mail pelo
+    // índice `loginLookup`. Só os painéis novos usam também o `userIndex`.
+    const tenantId = getCurrentTenantId() || LEGACY_TENANT_ID;
+    if (!isLegacyTenant(tenantId)) {
       await setDoc(doc(db, "userIndex", uid), { tenantId });
-      await setDoc(doc(db, "loginLookup", loginLookupKey(tenantId, login)), { tenantId, uid, email: data.email });
     }
+    await setDoc(doc(db, "loginLookup", loginLookupKey(tenantId, login)), { tenantId, uid, email: data.email });
 
     await LogService.record({
       userId: admin.id,
@@ -154,6 +155,23 @@ export const EmployeeService = {
     });
 
     return uid;
+  },
+
+  /**
+   * Painel original (RIKVEN): garante que cada funcionário já cadastrado tenha
+   * o registro em `loginLookup` (necessário porque `users` deixou de ser
+   * legível sem login). Só roda para o administrador do painel original e é
+   * seguro repetir: apenas cria o que estiver faltando.
+   */
+  async syncLegacyLoginLookup(): Promise<void> {
+    const snap = await getDocs(collection(db, "users"));
+    for (const d of snap.docs) {
+      const u = d.data() as { loginUsername?: string; email?: string };
+      if (!u.loginUsername || !u.email) continue;
+      const ref = doc(db, "loginLookup", loginLookupKey(LEGACY_TENANT_ID, u.loginUsername));
+      if ((await getDoc(ref)).exists()) continue;
+      await setDoc(ref, { tenantId: LEGACY_TENANT_ID, uid: d.id, email: u.email });
+    }
   },
 
   async updatePermissions(uid: string, permissions: Permissions, admin: { id: string; name: string }) {
