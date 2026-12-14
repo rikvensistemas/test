@@ -272,6 +272,10 @@ export interface Order {
   pickupTime?: string;
   returnDate?: string;
   returnTime?: string;
+  /** Peças já ajustadas, marcadas na lista de separação (chaves de utils/adjustments.ts). */
+  adjustedPieces?: string[];
+  /** Status anterior à primeira marcação, para voltar a ele se tudo for desmarcado. */
+  statusBeforeAdjust?: OrderStatus;
 
   discount: number;
   surcharge: number; // só o acréscimo "visível" (modo contrato); o aplicado em peça fica embutido no item

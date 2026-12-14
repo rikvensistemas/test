@@ -25,6 +25,7 @@ import { CustomerCreditService } from "./CustomerCreditService";
 import { AuthService } from "./AuthService";
 import { searchKey } from "../utils/text";
 import { firstDateError } from "../utils/orderDates";
+import { ADJUSTABLE_STATUSES, adjustedKeys, orderPieces } from "../utils/adjustments";
 
 const ordersCol = () => tcol("orders");
 const countersRef = () => tdoc("companySettings", "counters");
@@ -271,6 +272,48 @@ export const OrderService = {
         ...(data.items || current.items).map((i) => i.productId),
       ];
       await StockSyncService.recomputeForProducts(affectedProductIds);
+    }
+  },
+
+  /** Marca/desmarca peças como ajustadas e atualiza o andamento do pedido:
+   * todas ajustadas = "Pronto para retirada"; parte delas = "Ajuste em andamento".
+   * Usa transação para duas pessoas marcando ao mesmo tempo não se sobrescreverem. */
+  async setPiecesAdjusted(
+    orderId: string,
+    keys: string[],
+    done: boolean,
+    productById: Map<string, Product>,
+    user: { id: string; name: string }
+  ) {
+    const ref = tdoc("orders", orderId);
+    const result = await runTransaction(db, async (tx) => {
+      const snap = await tx.get(ref);
+      if (!snap.exists()) throw new Error("Pedido não encontrado.");
+      const order = { id: snap.id, ...(snap.data() as any) } as Order;
+      if (!ADJUSTABLE_STATUSES.includes(order.status)) {
+        throw new Error("Só dá para marcar ajuste em pedido confirmado e ainda não retirado.");
+      }
+      const pieces = orderPieces(order, productById);
+      const set = adjustedKeys(order, pieces);
+      keys.forEach((k) => (done ? set.add(k) : set.delete(k)));
+      const adjusted = pieces.filter((p) => set.has(p.key)).map((p) => p.key);
+      const before = order.statusBeforeAdjust || (order.status === "pronto_retirada" ? "confirmado" : order.status);
+      const status: OrderStatus =
+        adjusted.length === pieces.length ? "pronto_retirada" : adjusted.length > 0 ? "ajuste_andamento" : before;
+      tx.update(ref, { adjustedPieces: adjusted, statusBeforeAdjust: before, status, updatedAt: serverTimestamp() });
+      return { order, status, count: adjusted.length, total: pieces.length };
+    });
+
+    await LogService.record({
+      userId: user.id,
+      userName: user.name,
+      action: "ajuste_marcado",
+      module: "orders",
+      recordId: orderId,
+      details: `Pedido ${result.order.orderNumber}: ${result.count} de ${result.total} peça(s) ajustada(s)`,
+    });
+    if (result.status !== result.order.status) {
+      await StockSyncService.recomputeForProducts(result.order.items.map((i) => i.productId));
     }
   },
 

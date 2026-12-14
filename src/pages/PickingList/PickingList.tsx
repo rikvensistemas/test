@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { getPanelName } from "../../firebase/tenant";
 import { OrderService } from "../../services/OrderService";
 import { ProductService } from "../../services/ProductService";
@@ -16,6 +17,8 @@ import { searchKey } from "../../utils/text";
 import { toYMD, todayYMD } from "../../utils/dates";
 import { measureRows } from "../../utils/measures";
 import { RangeCalendar } from "../../components/RangeCalendar";
+import { ADJUSTABLE_STATUSES, Piece, adjustedKeys, orderPieces } from "../../utils/adjustments";
+import { useAuth } from "../../hooks/useAuth";
 
 function dateBR(v?: string) {
   if (!v) return "—";
@@ -77,6 +80,10 @@ interface Row {
 }
 
 export default function PickingList() {
+  const { user, can, niche } = useAuth();
+  /** Marcação de ajuste só existe nos painéis com prova (ex.: trajes). */
+  const adjustOn = niche.features.fittings;
+  const [saving, setSaving] = useState<string | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [clients, setClients] = useState<Client[]>([]);
@@ -90,6 +97,9 @@ export default function PickingList() {
     devolucao: true,
   });
   const [productType, setProductType] = useState("");
+  const [searchParams] = useSearchParams();
+  // Vem do dashboard: abre a lista já filtrada pelo pedido clicado.
+  const [orderFilter, setOrderFilter] = useState(searchParams.get("buscar") || "");
   const [nameFilter, setNameFilter] = useState("");
   const [codeFilter, setCodeFilter] = useState("");
   const [colorFilter, setColorFilter] = useState("");
@@ -150,6 +160,7 @@ export default function PickingList() {
     orders
       .filter((o) => o.status !== "cancelado")
       .filter((o) => !onlyPending || !DONE_STATUSES.includes(o.status))
+      .filter((o) => !orderFilter || searchKey(`${o.orderNumber} ${o.clientName}`).includes(searchKey(orderFilter)))
       .forEach((o) => {
         kinds.forEach(({ key, label, field, timeField }) => {
           if (!dateKinds[key]) return;
@@ -193,7 +204,7 @@ export default function PickingList() {
       const kb = `${b.date} ${b.time || "99:99"}`;
       return ka > kb ? 1 : ka < kb ? -1 : 0;
     });
-  }, [orders, productById, clientById, rangeStart, rangeEnd, dateKinds, onlyPending, productType, nameFilter, codeFilter, colorFilter, brandFilter, statusFilter]);
+  }, [orders, productById, clientById, rangeStart, rangeEnd, dateKinds, onlyPending, orderFilter, productType, nameFilter, codeFilter, colorFilter, brandFilter, statusFilter]);
 
   // Um cartão por pedido, com as peças que passaram nos filtros (já na ordem da data mais próxima).
   const cards: PickingCard[] = useMemo(() => {
@@ -238,6 +249,29 @@ export default function PickingList() {
     return new Map([...m.entries()].map(([d, set]) => [d, set.size]));
   }, [orders, dateKinds, onlyPending]);
 
+  /** Situação do ajuste de um pedido: todas as peças e quais já foram marcadas. */
+  function adjustInfo(o: Order) {
+    const pieces = adjustOn ? orderPieces(o, productById) : [];
+    const done = adjustedKeys(o, pieces);
+    return { pieces, done, count: pieces.filter((p) => done.has(p.key)).length };
+  }
+
+  function canAdjust(o: Order) {
+    // Sem os produtos carregados não dá para saber os componentes de cada peça.
+    return adjustOn && can("orders", "edit") && products.length > 0 && ADJUSTABLE_STATUSES.includes(o.status) && saving !== o.id;
+  }
+
+  async function markPieces(o: Order, list: Piece[], value: boolean) {
+    setSaving(o.id);
+    try {
+      await OrderService.setPiecesAdjusted(o.id, list.map((p) => p.key), value, productById, { id: user!.id, name: user!.name });
+    } catch (err: any) {
+      alert(err.message || "Não foi possível salvar o ajuste.");
+    } finally {
+      setSaving(null);
+    }
+  }
+
   function toggleCard(id: string) {
     setSelected((prev) => {
       const next = new Set(prev);
@@ -251,7 +285,21 @@ export default function PickingList() {
   }
   function printCards(list: PickingCard[]) {
     if (list.length === 0) return;
-    const data: PickingCardData[] = list.map(({ order, phone, kinds, items }) => ({ order, phone, kinds, items }));
+    const data: PickingCardData[] = list.map(({ order, phone, kinds, items }) => {
+      const info = adjustInfo(order);
+      return {
+        order,
+        phone,
+        kinds,
+        items: items.map((i) => ({
+          ...i,
+          pieces: info.pieces
+            .filter((p) => p.internalCode === i.item.internalCode)
+            .map((p) => ({ label: p.label, done: info.done.has(p.key) })),
+        })),
+        adjust: { done: info.count, total: info.pieces.length },
+      };
+    });
     openPrintWindow(buildPickingCardsHtml(data), "Lista de separação");
   }
 
@@ -271,10 +319,30 @@ export default function PickingList() {
     { key: "brand", label: "Marca", width: 0.9 },
     { key: "quantity", label: "Qtd.", width: 0.5 },
     { key: "status", label: "Status", width: 1 },
+    ...(adjustOn ? [{ key: "adjust", label: "Ajuste", width: 1.2 }] : []),
   ];
 
+  /** Peças de uma linha da tabela, com o texto do selo e o status a mostrar. */
+  function lineAdjust(r: Row) {
+    const info = adjustInfo(r.order);
+    const pieces = info.pieces.filter((p) => p.internalCode === r.productCode);
+    const missing = pieces.filter((p) => !info.done.has(p.key));
+    const ready = pieces.length > 0 && missing.length === 0;
+    return {
+      pieces,
+      ready,
+      adjust: ready ? "AJUSTADO" : `FALTA AJUSTAR${missing.length < pieces.length ? ` (${missing.length} de ${pieces.length})` : ""}`,
+      // Pronto na loja: depois que o pedido sai, volta a valer o status do estoque.
+      status: ready && ADJUSTABLE_STATUSES.includes(r.order.status) ? "Pronto para retirada" : r.status,
+    };
+  }
+
   function exportRows() {
-    return rows.map(({ order: _order, item: _item, ...r }) => ({ ...r, date: dateBR(r.date) }));
+    return rows.map((row) => {
+      const { order: _order, item: _item, ...r } = row;
+      const { adjust, status } = lineAdjust(row);
+      return { ...r, date: dateBR(r.date), adjust, status };
+    });
   }
 
   function handlePrint() {
@@ -393,6 +461,10 @@ export default function PickingList() {
                 </option>
               ))}
             </select>
+          </div>
+          <div>
+            <label>Pedido ou cliente</label>
+            <input placeholder="Ex.: DS-000123 ou nome" value={orderFilter} onChange={(e) => setOrderFilter(e.target.value)} />
           </div>
           <div>
             <label>Nome do produto</label>
@@ -534,6 +606,24 @@ export default function PickingList() {
                       </button>
                     </div>
 
+                    {adjustOn && (() => {
+                      const info = adjustInfo(o);
+                      const all = info.count === info.pieces.length;
+                      return (
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className={`badge ${all ? "bg-success/15 text-success" : "bg-warn/15 text-warn"}`}>
+                            {all ? "✔ Ajustado · pronto para retirada" : `Falta ajustar ${info.pieces.length - info.count} de ${info.pieces.length}`}
+                          </span>
+                          {!all && canAdjust(o) && (
+                            <button type="button" className="btn-ghost !px-2 !py-1 text-xs" onClick={() => markPieces(o, info.pieces, true)}>
+                              Marcar todas
+                            </button>
+                          )}
+                          {o.status === "orcamento" && <span className="text-xs text-mist-500">Confirme o pedido para marcar.</span>}
+                        </div>
+                      );
+                    })()}
+
                     <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
                       {dates
                         .filter(([, d]) => d)
@@ -555,6 +645,26 @@ export default function PickingList() {
                               {item.quantity > 1 && <b> × {item.quantity}</b>}
                             </div>
                             {meta.length > 0 && <div className="text-xs text-mist-500">{meta.join(" · ")}</div>}
+                            {(() => {
+                              const info = adjustInfo(o);
+                              return info.pieces
+                                .filter((p) => p.internalCode === item.internalCode)
+                                .map((p) => (
+                                  <label key={p.key} className="flex items-center gap-2 mt-1 text-sm text-mist-100 normal-case">
+                                    <input
+                                      type="checkbox"
+                                      className="!w-auto"
+                                      checked={info.done.has(p.key)}
+                                      disabled={!canAdjust(o)}
+                                      onChange={(e) => markPieces(o, [p], e.target.checked)}
+                                    />
+                                    <span>{p.label}</span>
+                                    <span className={`text-xs ${info.done.has(p.key) ? "text-success" : "text-warn"}`}>
+                                      {info.done.has(p.key) ? "ajustado" : "falta ajustar"}
+                                    </span>
+                                  </label>
+                                ));
+                            })()}
                             {item.measureKind &&
                               (item.measures || []).map((m, idx, arr) => {
                                 const mr = measureRows(item.measureKind!, m);
@@ -616,6 +726,7 @@ export default function PickingList() {
               <th>Marca</th>
               <th>Qtd.</th>
               <th>Status</th>
+              {adjustOn && <th>Ajuste</th>}
             </tr>
           </thead>
           <tbody>
@@ -632,12 +743,29 @@ export default function PickingList() {
                 <td>{r.color}</td>
                 <td>{r.brand}</td>
                 <td>{r.quantity}</td>
-                <td>{r.status}</td>
+                <td>{lineAdjust(r).status}</td>
+                {adjustOn && <td className="whitespace-nowrap">
+                  {(() => {
+                    const line = lineAdjust(r);
+                    return (
+                      <label className="flex items-center gap-2 text-xs normal-case">
+                        <input
+                          type="checkbox"
+                          className="!w-auto"
+                          checked={line.ready}
+                          disabled={!canAdjust(r.order)}
+                          onChange={(e) => markPieces(r.order, line.pieces, e.target.checked)}
+                        />
+                        <span className={line.ready ? "text-success" : "text-warn"}>{line.adjust}</span>
+                      </label>
+                    );
+                  })()}
+                </td>}
               </tr>
             ))}
             {rows.length === 0 && (
               <tr>
-                <td colSpan={10} className="text-center text-mist-500 py-8">
+                <td colSpan={adjustOn ? 11 : 10} className="text-center text-mist-500 py-8">
                   Nenhum item para os filtros selecionados.
                 </td>
               </tr>

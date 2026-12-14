@@ -10,13 +10,21 @@ import { BookingServicesTab } from "./BookingServicesTab";
 import { BookingStaffTab } from "./BookingStaffTab";
 import { BookingsAgenda } from "./BookingsAgenda";
 
-type Tab = "agenda" | "tipos" | "equipe" | "pagina";
+type Tab = "agenda" | "config";
+type ConfigSection = "tipos" | "equipe" | "pagina";
+
+const CONFIG_SECTIONS: { id: ConfigSection; label: string }[] = [
+  { id: "tipos", label: "Tipos de agendamento" },
+  { id: "equipe", label: "Equipe e horários" },
+  { id: "pagina", label: "Página e link" },
+];
 
 /** AGENDAMENTOS COM CLIENTES — existe em todos os sistemas e não se mistura com a agenda interna de cada um. */
 export default function BookingsPage() {
   const { user, isAdmin, tenant, segment } = useAuth();
   const canManage = isAdmin || user?.role === "manager";
   const [tab, setTab] = useState<Tab>("agenda");
+  const [section, setSection] = useState<ConfigSection>("tipos");
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [services, setServices] = useState<BookingService[]>([]);
   const [staff, setStaff] = useState<BookingStaff[]>([]);
@@ -32,9 +40,7 @@ export default function BookingsPage() {
 
   const tabs: { id: Tab; label: string; show: boolean }[] = [
     { id: "agenda", label: `Agenda${pending ? ` · ${pending} novo(s)` : ""}`, show: true },
-    { id: "tipos", label: "Tipos de agendamento", show: canManage },
-    { id: "equipe", label: "Equipe e horários", show: canManage },
-    { id: "pagina", label: "Página e link", show: canManage },
+    { id: "config", label: "Configurar", show: canManage },
   ];
 
   return (
@@ -54,9 +60,20 @@ export default function BookingsPage() {
       ) : (
         <>
           {tab === "agenda" && <BookingsAgenda bookings={bookings} services={services} staff={staff} config={config} />}
-          {tab === "tipos" && canManage && <BookingServicesTab services={services} staff={staff} segment={segment.id} />}
-          {tab === "equipe" && canManage && <BookingStaffTab staff={staff} />}
-          {tab === "pagina" && canManage && <BookingPageTab config={config} exists={!!rawConfig} tenantId={getCurrentTenantId() || ""} services={services} staff={staff} />}
+          {tab === "config" && canManage && (
+            <div className="space-y-4">
+              <div className="inline-flex flex-wrap rounded-xl border border-ink-600 bg-ink-800 p-0.5" role="tablist" aria-label="Configurações de agendamentos">
+                {CONFIG_SECTIONS.map((s) => (
+                  <button key={s.id} role="tab" aria-selected={section === s.id} onClick={() => setSection(s.id)} className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${section === s.id ? "bg-steel text-on-diamond" : "text-mist-500 hover:text-mist-100"}`}>
+                    {s.label}
+                  </button>
+                ))}
+              </div>
+              {section === "tipos" && <BookingServicesTab services={services} staff={staff} segment={segment.id} />}
+              {section === "equipe" && <BookingStaffTab staff={staff} />}
+              {section === "pagina" && <BookingPageTab config={config} exists={!!rawConfig} tenantId={getCurrentTenantId() || ""} services={services} staff={staff} />}
+            </div>
+          )}
         </>
       )}
     </div>

@@ -1,15 +1,17 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ClientService } from "../../services/ClientService";
 import { ProductService } from "../../services/ProductService";
 import { OrderService } from "../../services/OrderService";
 import { CashFlowService } from "../../services/CashFlowService";
 import { PaymentService } from "../../services/PaymentService";
-import { Client, Order, OrderStatus, Product, CashRegister, Payment } from "../../types";
+import { Client, Order, OrderStatus, ORDER_STATUS_LABELS, PAYMENT_METHOD_LABELS, Product, CashRegister, Payment } from "../../types";
 import { OrderStatusBadge } from "../../components/StatusBadge";
 import { DashboardStagePanel } from "../../components/DashboardStagePanel";
 import { useAuth } from "../../hooks/useAuth";
-import { isToday, todayYMD, toYMD } from "../../utils/dates";
+import { dateBR, isToday, todayYMD, toYMD } from "../../utils/dates";
+import { ADJUSTABLE_STATUSES, adjustedKeys, orderPieces } from "../../utils/adjustments";
+import { DrillDown, DrillDownModal } from "../../components/DrillDownModal";
 import { orderNetTotal } from "../../utils/orderTotals";
 import { StatCard } from "../../components/StatCard";
 import { PageHeader } from "../../components/PageHeader";
@@ -26,6 +28,8 @@ export default function Dashboard() {
   const [period, setPeriod] = useState<"hoje" | "semana" | "mes" | "personalizado">("hoje");
   const [customStart, setCustomStart] = useState(() => todayYMD());
   const [customEnd, setCustomEnd] = useState(() => todayYMD());
+
+  const [drillDown, setDrillDown] = useState<DrillDown | null>(null);
 
   const isManagerOrAdmin = isAdmin || user?.role === "manager";
 
@@ -114,6 +118,58 @@ export default function Dashboard() {
     cashCardLabel = "Último saldo (caixa fechado)";
   }
 
+  const money = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  const openOrder = (orderNumber: string) => navigate(`/pedidos?buscar=${encodeURIComponent(orderNumber)}`);
+  const periodLabel = periodStart === periodEnd ? dateBR(periodStart) : `${dateBR(periodStart)} a ${dateBR(periodEnd)}`;
+
+  /** De onde veio o "Valor recebido": cada pagamento do período, com atalho para o pedido. */
+  function showReceived() {
+    const list = payments
+      .filter((p) => p.date >= periodStart && p.date <= periodEnd && moneyOrders.some((o) => o.id === p.orderId))
+      .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+    setDrillDown({
+      title: "Valor recebido",
+      subtitle: `${list.length} pagamento(s) em ${periodLabel} · total ${money(receivedTotal)}`,
+      rows: list.map((p) => ({
+        label: `${p.orderNumber} · ${p.clientName}`,
+        sub: `${dateBR(p.date)} · ${PAYMENT_METHOD_LABELS[p.method]}${p.registeredByName ? ` · por ${p.registeredByName}` : ""}`,
+        value: money(p.amount),
+        openLabel: "Abrir pedido",
+        onOpen: () => openOrder(p.orderNumber),
+      })),
+    });
+  }
+
+  /** De onde veio o "Valor em aberto": pedidos do período que ainda têm saldo a receber. */
+  function showOpenBalance() {
+    const list = moneyOrders
+      .filter((o) => o.orderDate >= periodStart && o.orderDate <= periodEnd && (o.openValue || 0) > 0)
+      .sort((a, b) => (b.openValue || 0) - (a.openValue || 0));
+    setDrillDown({
+      title: "Valor em aberto",
+      subtitle: `${list.length} pedido(s) feitos em ${periodLabel} · total ${money(openBalance)}`,
+      rows: list.map((o) => ({
+        label: `${o.orderNumber} · ${o.clientName}`,
+        sub: `${ORDER_STATUS_LABELS[o.status]} · pedido de ${dateBR(o.orderDate)} · total ${money(orderNetTotal(o))}`,
+        value: money(o.openValue || 0),
+        openLabel: "Abrir pedido",
+        onOpen: () => openOrder(o.orderNumber),
+      })),
+    });
+  }
+
+  // Ajuste das peças (marcado na lista de separação) — só nos painéis com prova.
+  const productById = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
+  const adjustOf = niche.features.fittings
+    ? (o: Order) => {
+        if (products.length === 0 || !ADJUSTABLE_STATUSES.includes(o.status)) return null;
+        const pieces = orderPieces(o, productById);
+        if (pieces.length === 0) return null;
+        const done = adjustedKeys(o, pieces);
+        return { done: pieces.filter((p) => done.has(p.key)).length, total: pieces.length };
+      }
+    : undefined;
+
   async function handleStatusChange(order: Order, status: OrderStatus) {
     try {
       await OrderService.update(order.id, { status }, { id: user!.id, name: user!.name });
@@ -170,16 +226,18 @@ export default function Dashboard() {
               tone="success"
               icon="trendUp"
               label="Valor recebido"
-              hint="No período escolhido"
+              hint="No período escolhido · clique para ver os pagamentos"
               value={receivedTotal.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
+              onClick={showReceived}
             />
             <StatCard
               size="lg"
               tone="warn"
               icon="receipt"
               label="Valor em aberto"
-              hint="Dos pedidos feitos no período"
+              hint="Dos pedidos feitos no período · clique para ver quais"
               value={openBalance.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
+              onClick={showOpenBalance}
             />
           </>
         )}
@@ -196,7 +254,8 @@ export default function Dashboard() {
           size="lg"
           icon="users"
           label="Base cadastrada"
-          hint={`${products.length} produto${products.length === 1 ? "" : "s"} no estoque`}
+          hint={`${products.length} produto${products.length === 1 ? "" : "s"} no estoque · clique para ver os clientes`}
+          onClick={() => navigate("/clientes")}
           value={
             <>
               {clients.length} <span className="text-base font-semibold text-mist-500">cliente{clients.length === 1 ? "" : "s"}</span>
@@ -219,6 +278,7 @@ export default function Dashboard() {
               daysAhead={10}
               canEdit={canEditOrders}
               onStatusChange={handleStatusChange}
+              adjustOf={adjustOf}
             />
           )}
           <DashboardStagePanel
@@ -228,6 +288,7 @@ export default function Dashboard() {
             daysAhead={10}
             canEdit={canEditOrders}
             onStatusChange={handleStatusChange}
+            adjustOf={adjustOf}
           />
           <DashboardStagePanel
             title="Devoluções"
@@ -299,7 +360,7 @@ export default function Dashboard() {
             </thead>
             <tbody>
               {recentOrders.map((o) => (
-                <tr key={o.id} className="cursor-pointer" onClick={() => navigate("/pedidos")}>
+                <tr key={o.id} className="cursor-pointer" onClick={() => openOrder(o.orderNumber)}>
                   <td className="text-diamond">{o.orderNumber}</td>
                   <td>{o.clientName}</td>
                   <td className="capitalize">{o.type}</td>
@@ -321,6 +382,8 @@ export default function Dashboard() {
           </table>
         </div>
       </div>
+
+      <DrillDownModal drillDown={drillDown} onClose={() => setDrillDown(null)} />
     </div>
   );
 }
