@@ -12,7 +12,7 @@ interface Props {
   maxKB?: number;
 }
 
-export function ImageUpload({ value = "", onChange, folder, maxKB }: Props) {
+export function ImageUpload({ value = "", onChange, folder, maxKB = 100 }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [status, setStatus] = useState("");

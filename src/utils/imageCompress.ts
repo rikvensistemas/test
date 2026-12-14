@@ -13,9 +13,9 @@
  *     e tenta de novo, até um piso de 640px.
  */
 
-const MIN_QUALITY = 0.5; // abaixo disso começa a ficar visivelmente ruim
+const MIN_QUALITY = 0.68; // prefere reduzir o tamanho a borrar a foto
 const START_MAX_SIDE = 1600;
-const MIN_MAX_SIDE = 640;
+const MIN_MAX_SIDE = 720;
 
 function loadBitmap(file: File): Promise<HTMLImageElement | ImageBitmap> {
   if (typeof createImageBitmap === "function") {
@@ -112,8 +112,11 @@ export async function compressImage(file: File, maxKB = 100): Promise<File> {
     result = await bestQuality(canvas, type, maxBytes);
     if (result) break;
     if (maxSide <= MIN_MAX_SIDE) {
-      // último recurso: qualidade mínima no menor tamanho, mesmo que passe um pouco
-      result = await toBlob(canvas, type, MIN_QUALITY);
+      // último recurso (imagem muito detalhada): baixa a qualidade até caber no limite
+      for (let q = 0.6; q >= 0.3; q -= 0.1) {
+        result = await toBlob(canvas, type, q);
+        if (result && result.size <= maxBytes) break;
+      }
       break;
     }
     maxSide = Math.max(MIN_MAX_SIDE, Math.round(maxSide * 0.85));

@@ -246,7 +246,7 @@ export function BookingServicesTab({ services, staff, segment }: { services: Boo
           </div>
 
           <Field label="Foto do serviço (opcional)">
-            <ImageUpload value={form.imageUrl} onChange={(url) => setForm({ ...form, imageUrl: url })} folder="agendamentos" maxKB={200} />
+            <ImageUpload value={form.imageUrl} onChange={(url) => setForm({ ...form, imageUrl: url })} folder="agendamentos" maxKB={100} />
           </Field>
 
           <label className="flex items-center gap-2 !mb-0">

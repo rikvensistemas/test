@@ -97,6 +97,8 @@ export interface BackupManifest {
   exportedAt: string;
   exportedBy: string;
   firebaseProjectId: string;
+  /** Painel (empresa) de onde o backup saiu — a importação só aceita o mesmo painel. */
+  tenantId?: string;
   cloudinaryCloudName: string;
   collections: Record<string, number>;
   images: { found: number; downloaded: number; failed: number };

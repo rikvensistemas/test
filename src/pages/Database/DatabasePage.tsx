@@ -213,6 +213,10 @@ export default function DatabasePage() {
               )}
             </div>
 
+            {preview.originWarning && (
+              <div className="text-sm text-warn bg-warn/10 border border-warn/30 rounded-lg px-3 py-2">{preview.originWarning}</div>
+            )}
+
             <div className="overflow-x-auto">
               <table className="table-shell">
                 <thead>

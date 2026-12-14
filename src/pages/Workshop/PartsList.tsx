@@ -4,13 +4,16 @@ import { Modal, ConfirmDialog } from "../../components/Modal";
 import { PageHeader } from "../../components/PageHeader";
 import { StatCard } from "../../components/StatCard";
 import { EmptyState, Field, Notice, Pill, SearchField } from "../../components/ui";
+import { ImageUpload } from "../../components/ImageUpload";
+import { ZoomableImage } from "../../components/ImageLightbox";
+import { DrillDown, DrillDownModal } from "../../components/DrillDownModal";
 import { useAuth } from "../../hooks/useAuth";
 import { PartService } from "../../services/PartService";
 import { Part } from "../../types";
 import { brl, round2 } from "../../utils/segmentPayments";
 
-type Form = { code: string; name: string; brand: string; supplier: string; location: string; costValue: number; saleValue: number; quantity: number; minQuantity: number };
-const EMPTY: Form = { code: "", name: "", brand: "", supplier: "", location: "", costValue: 0, saleValue: 0, quantity: 0, minQuantity: 1 };
+type Form = { photoUrl: string; code: string; name: string; brand: string; supplier: string; location: string; costValue: number; saleValue: number; quantity: number; minQuantity: number };
+const EMPTY: Form = { photoUrl: "", code: "", name: "", brand: "", supplier: "", location: "", costValue: 0, saleValue: 0, quantity: 0, minQuantity: 1 };
 
 export default function PartsList() {
   const { can } = useAuth();
@@ -24,15 +27,16 @@ export default function PartsList() {
   const [toDelete, setToDelete] = useState<Part | null>(null);
   const [adjusting, setAdjusting] = useState<Part | null>(null);
   const [delta, setDelta] = useState(0);
+  const [detail, setDetail] = useState<DrillDown | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => PartService.subscribeAll(setParts), []);
   useEffect(() => {
-    if (params.get("baixo") === "1") {
-      setOnlyLow(true);
-      setParams({}, { replace: true });
-    }
+    const q = params.get("buscar");
+    if (q) setTerm(q);
+    if (params.get("baixo") === "1") setOnlyLow(true);
+    if (params.toString()) setParams({}, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params]);
 
@@ -48,7 +52,7 @@ export default function PartsList() {
   }
   function openEdit(p: Part) {
     setEditing(p);
-    setForm({ code: p.code, name: p.name, brand: p.brand || "", supplier: p.supplier || "", location: p.location || "", costValue: p.costValue, saleValue: p.saleValue, quantity: p.quantity, minQuantity: p.minQuantity });
+    setForm({ photoUrl: p.photoUrl || "", code: p.code, name: p.name, brand: p.brand || "", supplier: p.supplier || "", location: p.location || "", costValue: p.costValue, saleValue: p.saleValue, quantity: p.quantity, minQuantity: p.minQuantity });
     setError(null);
     setOpen(true);
   }
@@ -110,7 +114,7 @@ export default function PartsList() {
               {filtered.map((p) => (
                 <tr key={p.id}>
                   <td className="font-mono text-xs">{p.code || "—"}</td>
-                  <td><span className="font-semibold text-mist-100">{p.name}</span>{p.brand && <p className="text-xs text-mist-500">{p.brand}</p>}</td>
+                  <td><span className="flex items-center gap-3">{p.photoUrl && <ZoomableImage url={p.photoUrl} alt={p.name} thumbSize={120} className="h-12 w-12 shrink-0 rounded object-cover" />}<button type="button" className="text-left font-semibold text-mist-100 hover:underline" onClick={() => setDetail({ title: p.name, subtitle: p.brand, image: p.photoUrl, rows: [{ label: "Código", value: p.code || "—" }, { label: "Fornecedor", value: p.supplier || "—" }, { label: "Local", value: p.location || "—" }, { label: "Venda", value: brl(p.saleValue) }, { label: "Custo", value: brl(p.costValue) }, { label: "Em estoque", value: String(p.quantity) }] })}>{p.name}</button></span>{p.brand && <p className="text-xs text-mist-500">{p.brand}</p>}</td>
                   <td>{p.location || "—"}</td>
                   <td>{brl(p.costValue)}</td>
                   <td>{brl(p.saleValue)}</td>
@@ -145,6 +149,7 @@ export default function PartsList() {
               <Field label="Mínimo"><input type="number" step="1" min="0" value={form.minQuantity} onChange={(e) => setForm({ ...form, minQuantity: Number(e.target.value) })} /></Field>
             </div>
           </div>
+          <Field label="Foto"><ImageUpload value={form.photoUrl} onChange={(url) => setForm((f) => ({ ...f, photoUrl: url }))} folder="oficina/pecas" maxKB={100} /></Field>
           {form.saleValue > 0 && form.costValue > 0 && <p className="text-xs text-mist-500">Margem: {Math.round(((form.saleValue - form.costValue) / form.saleValue) * 100)}% sobre a venda</p>}
           {error && <Notice>{error}</Notice>}
           <div className="flex justify-end gap-2">
@@ -167,6 +172,8 @@ export default function PartsList() {
           </div>
         )}
       </Modal>
+
+      <DrillDownModal drillDown={detail} onClose={() => setDetail(null)} />
 
       <ConfirmDialog open={Boolean(toDelete)} title="Excluir peça" message={`Excluir ${toDelete?.name}? Ordens de serviço antigas continuam com o nome e o valor registrados.`} onConfirm={async () => { if (toDelete) await PartService.remove(toDelete.id); setToDelete(null); }} onCancel={() => setToDelete(null)} danger />
     </div>

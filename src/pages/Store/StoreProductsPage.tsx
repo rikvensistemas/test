@@ -4,13 +4,16 @@ import { Modal, ConfirmDialog } from "../../components/Modal";
 import { PageHeader } from "../../components/PageHeader";
 import { StatCard } from "../../components/StatCard";
 import { EmptyState, Field, Notice, Pill, SearchField } from "../../components/ui";
+import { ImageUpload } from "../../components/ImageUpload";
+import { ZoomableImage } from "../../components/ImageLightbox";
+import { DrillDown, DrillDownModal } from "../../components/DrillDownModal";
 import { useAuth } from "../../hooks/useAuth";
 import { StoreProductService } from "../../services/StoreProductService";
 import { StoreProduct } from "../../types";
 import { brl, round2 } from "../../utils/segmentPayments";
 
-type Form = { code: string; name: string; category: string; costValue: number; saleValue: number; quantity: number; minQuantity: number; active: boolean };
-const EMPTY: Form = { code: "", name: "", category: "", costValue: 0, saleValue: 0, quantity: 0, minQuantity: 1, active: true };
+type Form = { photoUrl: string; code: string; name: string; category: string; costValue: number; saleValue: number; quantity: number; minQuantity: number; active: boolean };
+const EMPTY: Form = { photoUrl: "", code: "", name: "", category: "", costValue: 0, saleValue: 0, quantity: 0, minQuantity: 1, active: true };
 
 export default function StoreProductsPage() {
   const { can } = useAuth();
@@ -24,12 +27,15 @@ export default function StoreProductsPage() {
   const [toDelete, setToDelete] = useState<StoreProduct | null>(null);
   const [adjusting, setAdjusting] = useState<StoreProduct | null>(null);
   const [delta, setDelta] = useState(0);
+  const [detail, setDetail] = useState<DrillDown | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => StoreProductService.subscribeAll(setProducts), []);
   useEffect(() => {
     if (params.get("baixo") === "1") setOnlyLow(true);
+    const q = params.get("buscar");
+    if (q) setTerm(q);
     if (params.get("novo") === "1" && can("storeProducts", "create")) openCreate();
     if (params.toString()) setParams({}, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -48,7 +54,7 @@ export default function StoreProductsPage() {
   }
   function openEdit(p: StoreProduct) {
     setEditing(p);
-    setForm({ code: p.code, name: p.name, category: p.category || "", costValue: p.costValue, saleValue: p.saleValue, quantity: p.quantity, minQuantity: p.minQuantity, active: p.active !== false });
+    setForm({ photoUrl: p.photoUrl || "", code: p.code, name: p.name, category: p.category || "", costValue: p.costValue, saleValue: p.saleValue, quantity: p.quantity, minQuantity: p.minQuantity, active: p.active !== false });
     setError(null);
     setOpen(true);
   }
@@ -90,9 +96,9 @@ export default function StoreProductsPage() {
       </PageHeader>
 
       <div className="grid gap-3 sm:grid-cols-3">
-        <StatCard label="Produtos" value={products.length} icon="package" />
+        <StatCard label="Produtos" value={products.length} icon="package" onClick={() => setDetail({ title: "Produtos", rows: products.map((p) => ({ label: p.name, sub: `${p.quantity} em estoque`, value: brl(p.saleValue), image: p.photoUrl })) })} />
         <StatCard label="Estoque baixo" value={lowCount} tone={lowCount > 0 ? "warn" : "neutral"} icon="alert" hint="No mínimo ou abaixo" onClick={lowCount > 0 ? () => setOnlyLow(true) : undefined} />
-        <StatCard label="Valor em estoque (custo)" value={brl(stockValue)} tone="steel" icon="coins" />
+        <StatCard label="Valor em estoque (custo)" value={brl(stockValue)} tone="steel" icon="coins" onClick={() => setDetail({ title: "Valor em estoque (custo)", subtitle: brl(stockValue), rows: products.filter((p) => p.quantity > 0).map((p) => ({ label: p.name, sub: `${p.quantity} × ${brl(p.costValue)}`, value: brl(p.quantity * p.costValue), image: p.photoUrl })) })} />
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
@@ -114,7 +120,7 @@ export default function StoreProductsPage() {
               {filtered.map((p) => (
                 <tr key={p.id} className={p.active === false ? "opacity-60" : ""}>
                   <td className="font-mono text-xs">{p.code || "—"}</td>
-                  <td><span className="font-semibold text-mist-100">{p.name}</span>{p.category && <p className="text-xs text-mist-500">{p.category}</p>}{p.active === false && <Pill>Inativo</Pill>}</td>
+                  <td><span className="flex items-center gap-3">{p.photoUrl && <ZoomableImage url={p.photoUrl} alt={p.name} thumbSize={120} className="h-12 w-12 shrink-0 rounded object-cover" />}<button type="button" className="text-left font-semibold text-mist-100 hover:underline" onClick={() => setDetail({ title: p.name, subtitle: p.category, image: p.photoUrl, rows: [{ label: "Código", value: p.code || "—" }, { label: "Preço de venda", value: brl(p.saleValue) }, { label: "Custo", value: brl(p.costValue) }, { label: "Em estoque", value: String(p.quantity) }, { label: "Estoque mínimo", value: String(p.minQuantity) }] })}>{p.name}</button></span>{p.category && <p className="text-xs text-mist-500">{p.category}</p>}{p.active === false && <Pill>Inativo</Pill>}</td>
                   <td>{brl(p.saleValue)}</td>
                   <td>{brl(p.costValue)}</td>
                   <td>
@@ -145,6 +151,7 @@ export default function StoreProductsPage() {
             <Field label="Em estoque"><input type="number" step="1" value={form.quantity} onChange={(e) => setForm({ ...form, quantity: Number(e.target.value) })} /></Field>
             <Field label="Estoque mínimo"><input type="number" step="1" min="0" value={form.minQuantity} onChange={(e) => setForm({ ...form, minQuantity: Number(e.target.value) })} /></Field>
           </div>
+<Field label="Foto"><ImageUpload value={form.photoUrl} onChange={(url) => setForm((f) => ({ ...f, photoUrl: url }))} folder="loja/produtos" maxKB={100} /></Field>
           {margin !== null && <p className="text-xs text-mist-500">Margem: {margin}% sobre o preço de venda</p>}
           <label className="flex cursor-pointer items-center gap-2 !normal-case !tracking-normal !text-sm !font-medium">
             <input type="checkbox" className="!w-auto" checked={form.active} onChange={(e) => setForm({ ...form, active: e.target.checked })} /> Ativo (aparece na tela de venda)
@@ -170,6 +177,8 @@ export default function StoreProductsPage() {
           </div>
         )}
       </Modal>
+
+      <DrillDownModal drillDown={detail} onClose={() => setDetail(null)} />
 
       <ConfirmDialog open={Boolean(toDelete)} title="Excluir produto" message={`Excluir ${toDelete?.name}? Vendas antigas continuam com o nome e o valor registrados. Para só tirar da tela de venda, prefira desativar.`} onConfirm={async () => { if (toDelete) await StoreProductService.remove(toDelete.id); setToDelete(null); }} onCancel={() => setToDelete(null)} danger />
     </div>

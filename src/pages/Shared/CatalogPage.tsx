@@ -2,6 +2,9 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Modal, ConfirmDialog } from "../../components/Modal";
 import { PageHeader } from "../../components/PageHeader";
 import { EmptyState, Field, Notice, Pill, SearchField } from "../../components/ui";
+import { ImageUpload } from "../../components/ImageUpload";
+import { ZoomableImage } from "../../components/ImageLightbox";
+import { DrillDown, DrillDownModal } from "../../components/DrillDownModal";
 import { useAuth } from "../../hooks/useAuth";
 import { CatalogItemService } from "../../services/CatalogItemService";
 import { CatalogItem } from "../../types";
@@ -10,6 +13,7 @@ import { searchKey } from "../../utils/text";
 
 const EMPTY: Omit<CatalogItem, "id" | "createdAt" | "updatedAt"> = {
   name: "",
+  photoUrl: "",
   category: "",
   price: 0,
   durationMin: 30,
@@ -30,6 +34,7 @@ export default function CatalogPage() {
   const [editing, setEditing] = useState<CatalogItem | null>(null);
   const [form, setForm] = useState(EMPTY);
   const [toDelete, setToDelete] = useState<CatalogItem | null>(null);
+  const [detail, setDetail] = useState<DrillDown | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -117,7 +122,7 @@ export default function CatalogPage() {
             <tbody>
               {filtered.map((r) => (
                 <tr key={r.id} className={r.active ? "" : "opacity-60"}>
-                  <td className="font-semibold text-mist-100">{r.name}</td>
+                  <td className="font-semibold text-mist-100"><span className="flex items-center gap-3">{r.photoUrl && <ZoomableImage url={r.photoUrl} alt={r.name} thumbSize={120} className="h-12 w-12 shrink-0 rounded object-cover" />}<button type="button" className="text-left font-semibold text-mist-100 hover:underline" onClick={() => setDetail({ title: r.name, subtitle: r.category, image: r.photoUrl, rows: [{ label: "Valor", value: brl(r.price) }, { label: "Duração", value: `${r.durationMin} min` }, { label: "Observações", value: r.notes || "—" }, { label: "Situação", value: r.active ? "Ativo" : "Inativo" }] })}>{r.name}</button></span></td>
                   <td>{r.category || "—"}</td>
                   <td>{brl(r.price)}</td>
                   <td>{r.durationMin} min</td>
@@ -152,6 +157,7 @@ export default function CatalogPage() {
               placeholder={isClinic ? "Ex.: Consulta de rotina" : "Ex.: Troca de óleo e filtro"}
             />
           </Field>
+<Field label="Foto"><ImageUpload value={form.photoUrl} onChange={(url) => setForm((f) => ({ ...f, photoUrl: url }))} folder="catalogo" maxKB={100} /></Field>
           <div className="grid gap-4 sm:grid-cols-3">
             <Field label="Categoria">
               <input value={form.category || ""} onChange={(e) => setForm({ ...form, category: e.target.value })} placeholder={isClinic ? "Ex.: Consultas" : "Ex.: Motor"} />
@@ -181,6 +187,8 @@ export default function CatalogPage() {
           </div>
         </form>
       </Modal>
+
+      <DrillDownModal drillDown={detail} onClose={() => setDetail(null)} />
 
       <ConfirmDialog
         open={Boolean(toDelete)}

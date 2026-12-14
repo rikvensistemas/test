@@ -528,6 +528,7 @@ export interface StaffMember {
 /** Procedimento (clínica) ou serviço de mão de obra (oficina). */
 export interface CatalogItem {
   id: string;
+  photoUrl?: string;
   name: string;
   category?: string;
   price: number;
@@ -634,6 +635,7 @@ export interface Vehicle {
 
 export interface Part {
   id: string;
+  photoUrl?: string;
   code: string;
   name: string;
   brand?: string;
@@ -705,6 +707,7 @@ export interface ServiceOrder {
 /** Produto à venda na loja (não confundir com o "produto de locação"). */
 export interface StoreProduct {
   id: string;
+  photoUrl?: string;
   code: string; // código interno ou de barras
   name: string;
   category?: string;

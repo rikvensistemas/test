@@ -1,6 +1,6 @@
 import { collection, doc, getDoc, getDocs, setDoc, Timestamp, writeBatch } from "firebase/firestore";
 import { db } from "../firebase/firebaseConfig";
-import { getCurrentSegmentId, tcol, tdoc } from "../firebase/tenant";
+import { getCurrentSegmentId, getCurrentTenantId, isLegacyTenant, tcol, tdoc } from "../firebase/tenant";
 import { CLOUDINARY_CLOUD_NAME, isCloudinaryConfigured } from "../cloudinary/cloudinaryConfig";
 import { CloudinaryService } from "./CloudinaryService";
 import { LogService } from "./LogService";
@@ -144,6 +144,7 @@ async function exportBackup(
     exportedAt: now.toISOString(),
     exportedBy: opts.user.name,
     firebaseProjectId: String((db.app.options as any).projectId || ""),
+    tenantId: getCurrentTenantId() || "",
     cloudinaryCloudName: CLOUDINARY_CLOUD_NAME,
     collections: counts,
     images: { found, downloaded, failed: found - downloaded },
@@ -178,6 +179,8 @@ export interface BackupPreview {
   manifest: Partial<BackupManifest> | null;
   collections: { name: string; label: string; count: number; known: boolean }[];
   imageCount: number;
+  /** Aviso quando não dá para confirmar que o backup é deste painel (backups antigos / .json). */
+  originWarning: string | null;
   /** interno */
   files: Map<string, BackupCollectionFile>;
   images: Map<string, ZipFileInfo>; // endereço original -> arquivo dentro do ZIP
@@ -249,12 +252,26 @@ async function analyzeBackupFile(file: File): Promise<BackupPreview> {
     if (files.size === 0) throw new Error("Nenhum dado do banco de dados (pasta firestore/) foi encontrado neste arquivo.");
   }
 
+  // O backup precisa ser do MESMO painel: impede misturar os dados de duas empresas.
+  const currentTenant = getCurrentTenantId() || "";
+  let originWarning: string | null = null;
+  if (manifest?.tenantId) {
+    if (manifest.tenantId !== currentTenant) {
+      throw new Error(
+        `Este backup é do painel "${manifest.tenantId}" e você está no painel "${currentTenant}". Por segurança, não é possível importar dados de outro painel.`
+      );
+    }
+  } else {
+    originWarning =
+      "Não foi possível confirmar de qual painel este arquivo veio (backup antigo ou arquivo .json avulso). Importe somente se tiver certeza de que ele foi gerado neste painel.";
+  }
+
   const known = FIRESTORE_COLLECTIONS.map((c) => c.name);
   const collections = [...files.entries()]
     .map(([name, f]) => ({ name, label: labelOf(name), count: f.documents.length, known: isKnown(name) }))
     .sort((a, b) => (known.indexOf(a.name) + 999 * +!isKnown(a.name)) - (known.indexOf(b.name) + 999 * +!isKnown(b.name)));
 
-  return { fileName: file.name, manifest, collections, imageCount: images.size, files, images };
+  return { fileName: file.name, manifest, collections, imageCount: images.size, originWarning, files, images };
 }
 
 function mimeFromName(name: string) {
@@ -273,7 +290,12 @@ async function importBackup(
   const selected = preview.collections.filter((c) => c.known && opts.collections.includes(c.name));
   const hooks = {
     makeTimestamp: (s: number, n: number) => new Timestamp(s, n),
-    makeRef: (p: string) => doc(db, p),
+    // Referências do backup só valem se apontarem para o próprio painel.
+    makeRef: (p: string) => {
+      const tid = getCurrentTenantId();
+      const ok = isLegacyTenant(tid) ? !p.startsWith("tenants/") : p.startsWith(`tenants/${tid}/`);
+      return ok ? doc(db, p) : null;
+    },
   };
 
   // 1) Reenvio das fotos ao Cloudinary (opcional) -> troca os endereços

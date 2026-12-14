@@ -23,6 +23,16 @@ const SUBCOLLECTIONS = [
   "orders", "clients", "products", "employees", "companySettings", "contractSettings",
   "withdrawalSettings", "logs", "payments", "expenses", "cashFlow", "reports",
   "notifications", "productHistory", "customerCredits", "calendarEvents", "invoices", "users",
+  // clínica
+  "patients", "appointments", "medicalRecords",
+  // oficina
+  "vehicles", "parts", "serviceOrders",
+  // loja
+  "storeProducts", "sales",
+  // clínica e oficina
+  "staff", "services",
+  // agendamentos com clientes (todos os sistemas)
+  "bookingConfig", "bookingServices", "bookingStaff", "bookings", "bookingSlots",
 ];
 
 const toDate = (v: any): Date | null => (v && typeof v.toDate === "function" ? v.toDate() : null);

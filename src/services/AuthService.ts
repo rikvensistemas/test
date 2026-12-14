@@ -122,8 +122,23 @@ export const AuthService = {
   /** Descobre a qual painel o usuário logado pertence e carrega os dados dele. */
   async resolveTenant(uid: string): Promise<TenantMeta> {
     const idxSnap = await getDoc(doc(db, "userIndex", uid));
-    const tenantId = idxSnap.exists() ? ((idxSnap.data() as any).tenantId as string) : LEGACY_TENANT_ID;
-    return this.loadTenantMeta(tenantId);
+    if (idxSnap.exists()) {
+      const tenantId = (idxSnap.data() as any).tenantId as string;
+      return this.loadTenantMeta(tenantId);
+    }
+    // Sem vínculo com um painel novo: só é do painel original (RIKVEN) quem
+    // realmente tem perfil na raiz (users/{uid}). Qualquer outra conta é
+    // recusada — antes ela caía por engano nos dados do RIKVEN.
+    let isLegacyUser = false;
+    try {
+      isLegacyUser = (await getDoc(doc(db, "users", uid))).exists();
+    } catch {
+      isLegacyUser = false;
+    }
+    if (!isLegacyUser) {
+      throw new Error("Esta conta não está ligada a nenhum painel. Fale com o administrador.");
+    }
+    return this.loadTenantMeta(LEGACY_TENANT_ID);
   },
 
   async loadTenantMeta(tenantId: string): Promise<TenantMeta> {
