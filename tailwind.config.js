@@ -61,7 +61,7 @@ export default {
         display: ["'Manrope'", "sans-serif"],
         body: ["'Manrope'", "sans-serif"],
         // Títulos da página inicial e da criação de painel.
-        marca: ["'Bricolage Grotesque'", "'Manrope'", "sans-serif"],
+        marca: ["'Sora'", "'Manrope'", "sans-serif"],
       },
       boxShadow: {
         card: "var(--shadow-card)",

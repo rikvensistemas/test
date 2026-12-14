@@ -184,6 +184,22 @@ export default function Dashboard() {
     <div className="space-y-8">
       <PageHeader icon="dashboard" title="Painel geral" subtitle="Visão geral da operação, atualizada em tempo real." />
 
+      <nav aria-label="Atalhos" className="quick">
+        {([
+          ["orders", "/pedidos", "receipt", "Pedidos", "Criar e acompanhar locações"],
+          ["clients", "/clientes", "users", "Clientes", "Buscar e cadastrar"],
+          ["calendar", "/agenda", "calendar", "Agenda", "Provas, retiradas e devoluções"],
+          ["cashFlow", "/caixa", "cash", "Caixa", "Entradas e saídas"],
+        ] as const)
+          .filter(([mod]) => can(mod, "view"))
+          .map(([mod, to, icon, title, text]) => (
+            <button key={mod} type="button" className="quick-item" onClick={() => navigate(to)}>
+              <span className="quick-icon"><Icon name={icon} size={20} /></span>
+              <span><strong>{title}</strong><small>{text}</small></span>
+            </button>
+          ))}
+      </nav>
+
       {isManagerOrAdmin && (
         <div className="flex flex-wrap items-end gap-3">
           <div className="seg">

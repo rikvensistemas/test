@@ -143,10 +143,10 @@ export function MainLayout() {
           rolagem (que é o que travava no Safari do iPhone, na horizontal). */}
       <aside
         className={`
-          fixed inset-y-0 left-0 z-40 flex flex-col
+          side fixed inset-y-0 left-0 z-40 flex flex-col
           ${collapsed ? "lg:w-[76px]" : "lg:w-64"} w-64
           ${mobileOpen ? "translate-x-0" : "-translate-x-full"} lg:translate-x-0
-          bg-ink-800 border-r border-ink-600
+          border-r border-ink-600
           transition-transform lg:transition-[width] duration-200
         `}
       >
