@@ -235,6 +235,8 @@ async function readBusy(slotsCol: () => CollectionReference, date: string): Prom
 export interface PublicBookingData {
   tenantId: string;
   panelName: string;
+  /** Logo cadastrada no painel da empresa (usada quando a página não tem uma logo própria). */
+  panelLogoUrl?: string;
   config: BookingConfig;
   services: ServiceItem[];
   staff: BookingStaff[];
@@ -245,11 +247,13 @@ export type PublicLoadResult = { status: "ok"; data: PublicBookingData } | { sta
 export const PublicBookingService = {
   async load(tenantId: string): Promise<PublicLoadResult> {
     let panelName = "";
+    let panelLogoUrl = "";
     if (tenantId !== LEGACY_TENANT_ID) {
       const t = await getDoc(doc(db, "tenants", tenantId));
       if (!t.exists()) return { status: "notfound" };
       const meta = t.data() as any;
       panelName = meta.panelName || "";
+      panelLogoUrl = meta.logoUrl || "";
       if (meta.suspended) return { status: "off", panelName };
     }
     const cfgSnap = await getDoc(tdocFor(tenantId, "bookingConfig", "main"));
@@ -264,7 +268,7 @@ export const PublicBookingService = {
     const staff = (stf.docs.map((d) => ({ id: d.id, ...(d.data() as any) })) as BookingStaff[])
       .filter((s) => s.active)
       .sort((a, b) => a.name.localeCompare(b.name));
-    return { status: "ok", data: { tenantId, panelName: panelName || config.title, config, services, staff } };
+    return { status: "ok", data: { tenantId, panelName: panelName || config.title, panelLogoUrl: panelLogoUrl || undefined, config, services, staff } };
   },
 
   busyCells(tenantId: string, date: string) {

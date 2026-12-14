@@ -68,7 +68,7 @@ export default function PublicBooking() {
           return setLoad("off");
         }
         setData(r.data);
-        document.title = `${r.data.config.title || r.data.panelName} · Agendamento online`;
+        document.title = `${r.data.panelName || r.data.config.title} · Agendamento online`;
         setLoad("ok");
       })
       .catch(() => alive && setLoad("error"));
@@ -253,6 +253,9 @@ export default function PublicBooking() {
     );
   }
 
+  const companyName = data.panelName || config.title || "Agendamento online";
+  const logoUrl = config.logoUrl || data.panelLogoUrl || "";
+
   const stepIndex = { servico: 1, profissional: 2, horario: 3, dados: 4, pronto: 5 }[step];
   const showStaffStep = eligible.length > 1 && data.config.allowAnyStaff !== undefined;
   const labels = ["Serviço", ...(showStaffStep || step === "profissional" ? ["Profissional"] : []), "Data e hora", "Seus dados"];
@@ -271,14 +274,18 @@ export default function PublicBooking() {
           <div className="absolute inset-0 bg-gradient-to-br from-steel/25 via-ink-800 to-ink-900" />
         )}
         <div className="relative mx-auto flex max-w-3xl flex-col items-center px-5 pb-8 pt-10 text-center sm:pt-14">
-          {config.logoUrl ? (
-            <img src={config.logoUrl} alt="" className="h-20 w-20 rounded-full border-2 border-white/80 bg-white object-cover shadow-pop" />
+          {/* Logo escolhida pela empresa (a da página, ou a do painel) + o nome da empresa cadastrada */}
+          {logoUrl ? (
+            <img src={logoUrl} alt={`Logo de ${companyName}`} className="h-24 w-24 rounded-2xl border-2 border-white/80 bg-white object-contain p-1.5 shadow-pop" />
           ) : (
             <span className="flex h-16 w-16 items-center justify-center rounded-full bg-steel text-2xl font-extrabold text-on-diamond shadow-pop">
-              {(config.title || data.panelName).trim().charAt(0).toUpperCase()}
+              {companyName.trim().charAt(0).toUpperCase()}
             </span>
           )}
-          <h1 className={`mt-4 font-display text-3xl sm:text-4xl ${config.coverUrl ? "text-white" : "text-mist-100"}`}>{config.title || data.panelName}</h1>
+          <h1 className={`mt-4 font-display text-3xl sm:text-4xl ${config.coverUrl ? "text-white" : "text-mist-100"}`}>{companyName}</h1>
+          {config.title && config.title.trim() !== companyName.trim() && (
+            <p className={`mt-1 text-base font-semibold ${config.coverUrl ? "text-white/90" : "text-steel"}`}>{config.title}</p>
+          )}
           {config.subtitle && <p className={`mt-2 max-w-xl text-sm sm:text-base ${config.coverUrl ? "text-white/85" : "text-mist-500"}`}>{config.subtitle}</p>}
           <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs">
             {config.address && (
@@ -574,7 +581,7 @@ export default function PublicBooking() {
                 target="_blank"
                 rel="noreferrer"
                 href={googleCalendarUrl({
-                  title: `${done.serviceName} — ${config.title || data.panelName}`,
+                  title: `${done.serviceName} — ${data.panelName || config.title}`,
                   date: done.date,
                   time: done.time,
                   durationMin: done.durationMin,
@@ -603,7 +610,7 @@ export default function PublicBooking() {
       </main>
 
       <footer className="mx-auto max-w-3xl px-4 pb-8 pt-2 text-center text-[11px] text-mist-700">
-        Agendamento online · <a className="underline" href={bookingPublicUrl(tenantId)}>{config.title || data.panelName}</a>
+        Agendamento online · <a className="underline" href={bookingPublicUrl(tenantId)}>{data.panelName || config.title}</a>
       </footer>
     </Shell>
   );

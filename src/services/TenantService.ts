@@ -133,8 +133,13 @@ export const TenantService = {
     return { code };
   },
 
-  /** Só o administrador do painel pode mudar nome e cor. */
-  async updateBranding(data: { panelName?: string; accent?: string | null }) {
+  /** Só o administrador do painel pode mudar nome, cor, logo e tema. */
+  async updateBranding(data: {
+    panelName?: string;
+    accent?: string | null;
+    logoUrl?: string | null;
+    themeDefault?: "light" | "dark" | "auto";
+  }) {
     const id = getCurrentTenantId();
     if (!id || isLegacyTenant(id)) throw new Error("Este painel não permite renomear.");
     const patch: Record<string, any> = { updatedAt: serverTimestamp() };
@@ -144,6 +149,8 @@ export const TenantService = {
       patch.panelName = name.slice(0, 60);
     }
     if (data.accent !== undefined) patch.accent = data.accent || "";
+    if (data.logoUrl !== undefined) patch.logoUrl = data.logoUrl || "";
+    if (data.themeDefault !== undefined) patch.themeDefault = data.themeDefault;
     await updateDoc(doc(db, "tenants", id), patch);
   },
 };

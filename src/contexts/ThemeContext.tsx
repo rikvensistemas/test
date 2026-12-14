@@ -11,6 +11,8 @@ interface ThemeContextValue {
   isDark: boolean;
   setTheme: (t: Theme) => void;
   toggleTheme: () => void;
+  /** Tema padrão da empresa: só vale para quem nunca escolheu claro/escuro manualmente. */
+  applyCompanyDefault: (t: Theme | "auto" | undefined) => void;
 }
 
 const ThemeContext = createContext<ThemeContextValue>({
@@ -18,6 +20,7 @@ const ThemeContext = createContext<ThemeContextValue>({
   isDark: false,
   setTheme: () => {},
   toggleTheme: () => {},
+  applyCompanyDefault: () => {},
 });
 
 /** O script do index.html já colocou (ou não) a classe "dark" no <html> antes
@@ -58,6 +61,19 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     setTheme(document.documentElement.classList.contains("dark") ? "light" : "dark");
   }, [setTheme]);
 
+  const applyCompanyDefault = useCallback((t: Theme | "auto" | undefined) => {
+    let hasChoice = false;
+    try {
+      hasChoice = localStorage.getItem(STORAGE_KEY) !== null;
+    } catch {
+      hasChoice = false;
+    }
+    if (hasChoice || !t) return;
+    const next: Theme = t === "auto" ? (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : t;
+    applyTheme(next, false);
+    setThemeState(next);
+  }, []);
+
   // Enquanto a pessoa nunca escolheu manualmente, acompanha o tema do sistema.
   useEffect(() => {
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
@@ -78,8 +94,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ theme, isDark: theme === "dark", setTheme, toggleTheme }),
-    [theme, setTheme, toggleTheme]
+    () => ({ theme, isDark: theme === "dark", setTheme, toggleTheme, applyCompanyDefault }),
+    [theme, setTheme, toggleTheme, applyCompanyDefault]
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;

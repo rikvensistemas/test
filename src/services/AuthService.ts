@@ -154,6 +154,8 @@ export const AuthService = {
       segment: getSegment(d.segment).id,
       niche: getNiche(d.niche).id,
       accent: d.accent || undefined,
+      logoUrl: d.logoUrl || undefined,
+      themeDefault: d.themeDefault === "light" || d.themeDefault === "dark" ? d.themeDefault : "auto",
       plan: d.plan === "active" ? "active" : "trial",
       trialEndsAt: ends && typeof ends.toDate === "function" ? ends.toDate() : null,
       legacy: false,

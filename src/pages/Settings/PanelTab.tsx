@@ -4,12 +4,17 @@ import { TenantService } from "../../services/TenantService";
 import { ACCENT_CHOICES, applyAccent } from "../../utils/accent";
 import { getNiche } from "../../utils/niches";
 import { Icon } from "../../components/Icon";
+import { ImageUpload } from "../../components/ImageUpload";
 
-/** Aba "Painel": o administrador renomeia o painel e escolhe a cor de destaque. */
+type ThemeDefault = "light" | "dark" | "auto";
+
+/** Aba "Painel": o administrador define nome da empresa, logo, cor de destaque e tema do painel. */
 export default function PanelTab() {
   const { tenant, refreshTenant } = useAuth();
   const [name, setName] = useState(tenant?.panelName || "");
   const [accent, setAccent] = useState<string>(tenant?.accent || "");
+  const [logoUrl, setLogoUrl] = useState<string>(tenant?.logoUrl || "");
+  const [themeDefault, setThemeDefault] = useState<ThemeDefault>(tenant?.themeDefault || "auto");
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
@@ -31,7 +36,7 @@ export default function PanelTab() {
     setSaving(true);
     setMsg(null);
     try {
-      await TenantService.updateBranding({ panelName: name, accent });
+      await TenantService.updateBranding({ panelName: name, accent, logoUrl, themeDefault });
       await refreshTenant();
       setMsg({ type: "ok", text: "Painel atualizado." });
     } catch (err: any) {
@@ -44,10 +49,18 @@ export default function PanelTab() {
   return (
     <form onSubmit={save} className="card p-5 space-y-5">
       <div>
-        <label>Nome do painel</label>
+        <label>Nome da empresa</label>
         <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} required />
         <p className="text-[11px] text-mist-500 mt-1">
-          Aparece no menu, no topo do sistema e nos documentos. Pode trocar quando quiser.
+          Fica fixo no menu do painel, aparece nos documentos e na página de agendamento do cliente.
+        </p>
+      </div>
+
+      <div>
+        <label>Logo da empresa</label>
+        <ImageUpload value={logoUrl} onChange={setLogoUrl} folder="logos" maxKB={120} />
+        <p className="text-[11px] text-mist-500 mt-1">
+          Aparece no menu do painel e na página de agendamento, ao lado do nome da empresa. Prefira uma imagem quadrada ou com fundo transparente (PNG).
         </p>
       </div>
 
@@ -76,6 +89,21 @@ export default function PanelTab() {
               </button>
             );
           })}
+          <label className="relative !mb-0 flex h-9 w-9 cursor-pointer items-center justify-center overflow-hidden rounded-full ring-1 ring-ink-500 hover:ring-mist-500" title="Escolher outra cor" aria-label="Escolher outra cor">
+            <span
+              className="absolute inset-0"
+              style={{ background: "conic-gradient(#e11d48, #f59e0b, #22c55e, #0ea5e9, #7c3aed, #e11d48)" }}
+            />
+            <input
+              type="color"
+              value={/^#[0-9a-f]{6}$/i.test(accent) ? accent : "#2f6fa3"}
+              onChange={(e) => {
+                setAccent(e.target.value);
+                applyAccent(e.target.value);
+              }}
+              className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+            />
+          </label>
           <button
             type="button"
             className="btn-ghost !py-1 text-xs"
@@ -86,6 +114,48 @@ export default function PanelTab() {
           >
             Padrão
           </button>
+        </div>
+        <p className="text-[11px] text-mist-500 mt-1">
+          Use as cores prontas ou a roda de cores para escolher qualquer tom. A cor vale para o menu, botões e destaques do painel.
+        </p>
+      </div>
+
+      <div>
+        <label>Tema do painel</label>
+        <div className="flex flex-wrap gap-2">
+          {([
+            ["auto", "Automático"],
+            ["light", "Claro"],
+            ["dark", "Escuro"],
+          ] as [ThemeDefault, string][]).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={themeDefault === id}
+              className={themeDefault === id ? "btn-primary !py-1.5 text-xs" : "btn-secondary !py-1.5 text-xs"}
+              onClick={() => setThemeDefault(id)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <p className="text-[11px] text-mist-500 mt-1">
+          É o tema com que o painel abre para a equipe. Cada pessoa ainda pode trocar pelo botão de tema no topo.
+        </p>
+      </div>
+
+      {/* Prévia: como o nome e a logo ficam fixos no menu do painel */}
+      <div>
+        <label>Prévia do menu</label>
+        <div className="flex items-center gap-3 rounded-xl bg-ink-900 px-4 py-3 max-w-xs border border-ink-600">
+          {logoUrl ? (
+            <img src={logoUrl} alt="" className="h-9 w-9 shrink-0 rounded-lg bg-white object-contain p-0.5" />
+          ) : (
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-steel text-sm font-extrabold text-white">
+              {(name || "?").trim().charAt(0).toUpperCase()}
+            </span>
+          )}
+          <span className="truncate text-sm font-bold text-white">{name || "Nome da empresa"}</span>
         </div>
       </div>
 

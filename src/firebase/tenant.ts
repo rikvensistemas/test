@@ -40,6 +40,10 @@ export interface TenantMeta {
   niche: NicheId;
   /** Cor de destaque escolhida pela empresa (hex). */
   accent?: string;
+  /** Logo da empresa (URL). Aparece no menu do painel e na página de agendamento do cliente. */
+  logoUrl?: string;
+  /** Tema padrão do painel para quem ainda não escolheu claro/escuro. */
+  themeDefault?: "light" | "dark" | "auto";
   plan: "legacy" | "trial" | "active";
   trialEndsAt?: Date | null;
   legacy: boolean;

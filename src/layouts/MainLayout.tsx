@@ -8,6 +8,7 @@ import { SegmentNotifications } from "../components/SegmentNotifications";
 import { Icon, IconName } from "../components/Icon";
 import { NotificationsBell } from "../components/NotificationsBell";
 import { ThemeToggle } from "../components/ThemeToggle";
+import { useTheme } from "../contexts/ThemeContext";
 import { TrialBanner } from "../components/TrialBanner";
 import { useAuth } from "../hooks/useAuth";
 import { AuthService } from "../services/AuthService";
@@ -86,6 +87,12 @@ export function MainLayout() {
   const location = useLocation();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const { applyCompanyDefault } = useTheme();
+
+  // Tema padrão escolhido pelo administrador da empresa (quem já escolheu o seu, mantém).
+  useEffect(() => {
+    if (tenant && !tenant.legacy) applyCompanyDefault(tenant.themeDefault);
+  }, [tenant?.id, tenant?.themeDefault]);
 
   // A aba do navegador mostra o nome do painel (que a empresa pode trocar).
   useEffect(() => {
@@ -155,9 +162,13 @@ export function MainLayout() {
         <div className="brand-strip relative z-10 flex items-center px-4 h-16 shrink-0">
           {tenant && !tenant.legacy ? (
             <div className="flex items-center gap-3 min-w-0">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-steel text-sm font-extrabold text-white">
-                {(tenant.panelName || "?").trim().charAt(0).toUpperCase()}
-              </span>
+              {tenant.logoUrl ? (
+                <img src={tenant.logoUrl} alt={`Logo de ${tenant.panelName}`} className="h-9 w-9 shrink-0 rounded-lg bg-white object-contain p-0.5" draggable={false} />
+              ) : (
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-steel text-sm font-extrabold text-white">
+                  {(tenant.panelName || "?").trim().charAt(0).toUpperCase()}
+                </span>
+              )}
               <span className={`truncate text-sm font-bold text-white ${collapsed ? "lg:hidden" : ""}`} title={tenant.panelName}>
                 {tenant.panelName}
               </span>
@@ -250,6 +261,12 @@ export function MainLayout() {
           >
             <Icon name="menu" size={18} />
           </button>
+          {tenant && !tenant.legacy && (
+            <div className="lg:hidden flex min-w-0 max-w-[45%] items-center gap-2 shrink-0">
+              {tenant.logoUrl && <img src={tenant.logoUrl} alt="" className="h-8 w-8 shrink-0 rounded-md bg-white object-contain p-0.5" draggable={false} />}
+              <span className="truncate text-sm font-bold text-mist-100">{tenant.panelName}</span>
+            </div>
+          )}
           {segment.id === "locacao" ? <GlobalSearch /> : segment.id === "barbearia" ? <div className="flex-1" /> : <SegmentSearch />}
           <div className="ml-auto flex items-center gap-2 md:gap-3 shrink-0">
             <div className="hidden md:block rounded-full border border-ink-600 bg-ink-700/70 px-3 py-1.5 text-xs text-mist-500 first-letter:uppercase">

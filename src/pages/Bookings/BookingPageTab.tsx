@@ -135,7 +135,7 @@ export function BookingPageTab({
           <Field label="Subtítulo" className="sm:col-span-2"><input value={draft.subtitle} onChange={(e) => set({ subtitle: e.target.value })} maxLength={140} /></Field>
           <Field label="Sobre você / boas-vindas (opcional)" className="sm:col-span-2"><textarea rows={3} value={draft.description} onChange={(e) => set({ description: e.target.value })} maxLength={500} /></Field>
           <Field label="Foto de capa (opcional)"><ImageUpload value={draft.coverUrl} onChange={(u) => set({ coverUrl: u })} folder="agendamentos" maxKB={350} /></Field>
-          <Field label="Logo (opcional)"><ImageUpload value={draft.logoUrl} onChange={(u) => set({ logoUrl: u })} folder="agendamentos" maxKB={120} /></Field>
+          <Field label="Logo da página (opcional)" hint="Se ficar vazia, usa a logo da empresa cadastrada em Configurações › Painel. O nome da empresa aparece sempre."><ImageUpload value={draft.logoUrl} onChange={(u) => set({ logoUrl: u })} folder="agendamentos" maxKB={120} /></Field>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
