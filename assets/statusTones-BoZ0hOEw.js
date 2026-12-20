@@ -1,0 +1,1 @@
+const a={agendado:"neutral",confirmado:"steel",em_atendimento:"champagne",concluido:"success",faltou:"warn",cancelado:"danger"},e={orcamento:"neutral",aprovado:"steel",em_execucao:"champagne",aguardando_peca:"warn",pronto:"success",entregue:"success",cancelado:"danger"};export{a as A,e as S};
