@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { BrandHero } from "../components/InteractiveLogo";
 import { BrandMark } from "../components/BrandMark";
+import { SilverLights } from "../components/SilverLights";
 import { Modal } from "../components/Modal";
 import { ThemeToggle } from "../components/ThemeToggle";
 import { AuthService, getLastTenantCode } from "../services/AuthService";
@@ -67,9 +68,10 @@ export default function Login() {
 
   return (
     <div className="login min-h-screen flex items-center justify-center gap-16 px-4 py-10 relative overflow-hidden">
-      {/* Fundo: grade de pontinhos que some nas bordas + "R" gigante bem apagado */}
-      <div className="dots-bg absolute inset-0 pointer-events-none" />
-      <div className="absolute -bottom-40 -left-32 opacity-[0.05] pointer-events-none select-none">
+      {/* Fundo: luzes prateadas bem suaves, grade de pontinhos que some nas bordas e um "R" gigante quase invisível */}
+      <SilverLights />
+      <div className="dots-bg absolute inset-0 pointer-events-none opacity-60" />
+      <div className="absolute -bottom-40 -left-32 opacity-[0.04] pointer-events-none select-none">
         <BrandMark height={560} />
       </div>
 
@@ -78,21 +80,21 @@ export default function Login() {
       </div>
 
       <section className="login-pitch relative">
-        <h2>Seu negócio organizado, do pedido ao caixa.</h2>
+        <h2>Seu negócio organizado, do atendimento ao caixa.</h2>
         <p>Tudo em um só lugar, no computador ou no celular.</p>
         <ul>
-          <li>Pedidos com aviso de conflito de disponibilidade</li>
-          <li>Contratos e comprovantes em PDF</li>
-          <li>Caixa, despesas e relatórios com gráficos</li>
+          <li>Agenda, pedidos e atendimentos sem choque de horário</li>
+          <li>Contratos, orçamentos e comprovantes em PDF</li>
+          <li>Financeiro, caixa e relatórios com gráficos</li>
           <li>Permissões separadas para cada funcionário</li>
         </ul>
       </section>
 
       <div className="relative w-full max-w-sm page-enter">
         {/* A logo é prata sobre preto: fica numa "placa" escura que combina com os dois temas. */}
-        <div className="logo-plate rounded-3xl px-6 py-9 flex flex-col items-center">
+        <div className="logo-plate relative overflow-hidden rounded-3xl px-6 py-9 flex flex-col items-center">
           <BrandHero width={240} />
-          <p className="text-[11px] uppercase tracking-[0.3em] text-neutral-400 mt-5">Sistema de Locação</p>
+          <p className="text-[11px] uppercase tracking-[0.3em] text-neutral-400 mt-5">Sistemas de gestão</p>
         </div>
 
         <form onSubmit={handleSubmit} className="card p-7 space-y-4 mt-5">
@@ -101,7 +103,7 @@ export default function Login() {
             <input
               value={companyCode}
               onChange={(e) => setCompanyCode(e.target.value.toLowerCase().replace(/\s+/g, ""))}
-              placeholder="ex.: minha-locadora"
+              placeholder="ex.: minha-empresa"
               autoCapitalize="none"
               autoCorrect="off"
               spellCheck={false}

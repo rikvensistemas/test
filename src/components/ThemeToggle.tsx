@@ -18,10 +18,10 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
       className={`relative h-8 w-[58px] shrink-0 rounded-full border border-ink-500 bg-ink-700 transition-colors hover:border-silver ${className}`}
     >
       {/* ícones fixos no fundo da pílula */}
-      <span className="absolute inset-y-0 left-2 flex items-center text-warn">
+      <span className="absolute inset-y-0 left-2 flex items-center text-mist-700">
         <Icon name="sun" size={14} />
       </span>
-      <span className="absolute inset-y-0 right-2 flex items-center text-steel-soft">
+      <span className="absolute inset-y-0 right-2 flex items-center text-mist-700">
         <Icon name="moon" size={14} />
       </span>
       {/* bolinha que desliza */}
@@ -30,7 +30,7 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
           isDark ? "translate-x-[26px]" : "translate-x-0"
         }`}
       >
-        <Icon name={isDark ? "moon" : "sun"} size={13} className={isDark ? "text-steel-soft" : "text-warn"} />
+        <Icon name={isDark ? "moon" : "sun"} size={13} className="text-mist-100" />
       </span>
     </button>
   );

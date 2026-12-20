@@ -1,18 +1,20 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { BrandMark, BrandWordmark } from "../../components/BrandMark";
+import { BrandLockup } from "../../components/InteractiveLogo";
+import { SilverLights } from "../../components/SilverLights";
 import { Icon, IconName } from "../../components/Icon";
 import { ThemeToggle } from "../../components/ThemeToggle";
 import { useAuth } from "../../hooks/useAuth";
 import { NICHES, NicheId, getNiche } from "../../utils/niches";
-import { SEGMENTS, SegmentId, getSegment } from "../../utils/segments";
+import { SEGMENTS, SegmentId, countWord, getSegment, segmentsSentence } from "../../utils/segments";
 import { SegmentArt } from "../../components/SegmentArt";
+import { JourneyBoard } from "./JourneyBoard";
 import { TRIAL_DAYS } from "../../services/TenantService";
 import { CONTENT, COMMON_FAQ, Journey } from "./landingContent";
 
 /* ==========================================================================
    Página inicial — primeiro a pessoa escolhe QUAL sistema precisa (locação,
-   clínica ou oficina). Dali em diante a página mostra só o conteúdo do
+   clínica, oficina, loja ou barbearia). Dali em diante a página mostra só o conteúdo do
    sistema escolhido e leva direto ao cadastro dele (/criar-painel?sistema=...).
    ========================================================================== */
 
@@ -23,134 +25,13 @@ function scrollToId(id: string) {
   el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
 }
 
-/* ------------------------------------------------------------------ */
-/* Quadro do caminho (peça / consulta / ordem de serviço)              */
-/* ------------------------------------------------------------------ */
-
-function JourneyBoard({ journey }: { journey: Journey }) {
-  const [index, setIndex] = useState(1);
-  const [paused, setPaused] = useState(false);
-  const resumeTimer = useRef<number | null>(null);
-  const reduceMotion = useRef(false);
-  const { stages, countLabels } = journey;
-
-  useEffect(() => {
-    reduceMotion.current = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  }, []);
-
-  useEffect(() => {
-    if (paused || reduceMotion.current) return;
-    const id = window.setInterval(() => setIndex((i) => (i + 1) % stages.length), 3200);
-    return () => window.clearInterval(id);
-  }, [paused, stages.length]);
-
-  useEffect(
-    () => () => {
-      if (resumeTimer.current) window.clearTimeout(resumeTimer.current);
-    },
-    []
-  );
-
-  function pick(i: number) {
-    setIndex(i);
-    setPaused(true);
-    if (resumeTimer.current) window.clearTimeout(resumeTimer.current);
-    resumeTimer.current = window.setTimeout(() => setPaused(false), 9000);
-  }
-
-  const stage = stages[index];
-  const last = stages.length - 1;
-  const pct = (index / last) * 100;
-
-  return (
-    <figure
-      className="relative overflow-hidden rounded-3xl border border-white/10 p-5 sm:p-7 text-white shadow-pop"
-      style={{ background: "radial-gradient(120% 130% at 85% 0%, #1d2330 0%, #0c0e13 62%)" }}
-      aria-label={journey.ariaLabel}
-    >
-      <div
-        className="pointer-events-none absolute inset-0 opacity-[0.07]"
-        style={{
-          backgroundImage: "linear-gradient(rgb(255 255 255) 1px, transparent 1px), linear-gradient(90deg, rgb(255 255 255) 1px, transparent 1px)",
-          backgroundSize: "34px 34px",
-        }}
-      />
-
-      <div className="relative">
-        <div className="flex items-center justify-between gap-3 text-xs text-white/55">
-          <span className="font-semibold text-white/80">{journey.heading}</span>
-          <span>Exemplo ilustrativo</span>
-        </div>
-
-        <div className="relative mt-12 mb-5 px-3">
-          <div
-            className="absolute -top-11 z-10 w-0 transition-[left] duration-[900ms] ease-[cubic-bezier(.65,0,.25,1)] motion-reduce:transition-none"
-            style={{ left: `calc(12px + (100% - 24px) * ${pct / 100})` }}
-          >
-            <div className="relative w-max -translate-x-1/2 whitespace-nowrap rounded-lg bg-champagne px-2.5 py-1 text-[11px] font-extrabold tracking-wide text-[#1a1408] shadow-[0_8px_18px_-8px_rgb(0_0_0/0.8)]">
-              {journey.tag}
-              <span className="absolute left-1/2 top-full -translate-x-1/2 border-x-[6px] border-t-[7px] border-x-transparent border-t-champagne" />
-            </div>
-          </div>
-
-          <div className="absolute left-[12px] right-[12px] top-[11px] h-[3px] rounded-full bg-white/20" />
-          <div
-            className="absolute left-[12px] top-[11px] h-[3px] rounded-full bg-steel transition-[width] duration-[900ms] ease-[cubic-bezier(.65,0,.25,1)] motion-reduce:transition-none"
-            style={{ width: `calc((100% - 24px) * ${pct / 100})` }}
-          />
-
-          <ol className="relative flex justify-between">
-            {stages.map((s, i) => {
-              const done = i < index;
-              const current = i === index;
-              return (
-                <li key={s.label} className="flex w-6 flex-col items-center">
-                  <button
-                    type="button"
-                    onClick={() => pick(i)}
-                    aria-label={`${s.label}${current ? " (etapa atual)" : ""}`}
-                    aria-current={current ? "step" : undefined}
-                    className={`relative flex h-6 w-6 items-center justify-center rounded-full border-2 transition-colors ${
-                      current
-                        ? "border-steel bg-steel text-white"
-                        : done
-                        ? "border-steel bg-[#0c0e13] text-steel"
-                        : "border-white/25 bg-[#0c0e13] text-transparent hover:border-white/55"
-                    }`}
-                  >
-                    {done ? <Icon name="check" size={12} /> : <span className="h-1.5 w-1.5 rounded-full bg-current" />}
-                  </button>
-                  <span className={`mt-2 hidden w-[74px] text-center text-[11px] font-semibold leading-tight sm:block ${current ? "text-white" : "text-white/45"}`}>
-                    {s.label}
-                  </span>
-                </li>
-              );
-            })}
-          </ol>
-        </div>
-
-        <div className="min-h-[104px] sm:min-h-[92px]" aria-live="polite">
-          <p className="text-[11px] font-semibold text-steel-soft sm:hidden">{stage.label}</p>
-          <p className="font-marca text-xl font-bold leading-snug sm:text-2xl">{stage.title}</p>
-          <p className="mt-1.5 max-w-md text-sm leading-relaxed text-white/60">{stage.note}</p>
-        </div>
-
-        <div className="mt-4 flex items-center gap-2 text-[11px] text-white/45">
-          <Icon name="refresh" size={13} />
-          <span>{journey.footnote}</span>
-        </div>
-
-        <dl className="mt-5 grid grid-cols-4 gap-2 border-t border-white/10 pt-4">
-          {stage.counts.map((n, i) => (
-            <div key={countLabels[i]}>
-              <dd className="font-marca text-2xl font-bold tabular-nums leading-none sm:text-3xl">{n}</dd>
-              <dt className="mt-1 text-[10px] leading-tight text-white/50 sm:text-[11px]">{countLabels[i]}</dt>
-            </div>
-          ))}
-        </dl>
-      </div>
-    </figure>
-  );
+/** Quantas colunas (de 6) cada cartão ocupa no desktop, para a última linha nunca ficar "manca". */
+function cardSpan(i: number, n: number): string {
+  const rest = n % 3;
+  const oddTail = n % 2 === 1 && i === n - 1 ? " sm:max-lg:col-span-2" : "";
+  if (rest === 2 && i >= n - 2) return `lg:col-span-3${oddTail}`;
+  if (rest === 1 && i === n - 1) return `lg:col-span-6${oddTail}`;
+  return `lg:col-span-2${oddTail}`;
 }
 
 /* ------------------------------------------------------------------ */
@@ -169,7 +50,7 @@ export default function Landing() {
 
   useEffect(() => {
     const previous = document.title;
-    document.title = "RIKVEN Sistemas | Sistemas de gestão para locação, clínicas, oficinas e lojas";
+    document.title = `RIKVEN Sistemas | Sistemas de gestão para ${segmentsSentence()}`;
     return () => {
       document.title = previous;
     };
@@ -191,9 +72,8 @@ export default function Landing() {
       {/* ----------------------------- Topo ----------------------------- */}
       <header className="sticky top-0 z-30 border-b border-ink-600/70 bg-ink-900/80 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-4 sm:px-6">
-          <Link to="/inicio" aria-label="RIKVEN Sistemas" className="brand-strip flex items-center gap-2.5 rounded-xl px-3 py-1.5">
-            <BrandMark height={24} />
-            <BrandWordmark width={104} className="hidden sm:block" />
+          <Link to="/inicio" aria-label="RIKVEN Sistemas" className="brand-strip flex items-center rounded-xl px-3.5 py-2 shadow-card">
+            <BrandLockup as="span" markHeight={24} wordmarkWidth={104} wordmarkClassName="hidden sm:block" />
           </Link>
 
           <nav className="ml-4 hidden items-center gap-1 lg:flex" aria-label="Seções">
@@ -234,33 +114,44 @@ export default function Landing() {
       <main>
         {/* ----------------------- Hero: escolha do sistema ----------------------- */}
         <section id="sistemas" className="relative scroll-mt-20 overflow-hidden">
-          <div className="dots-bg pointer-events-none absolute inset-0 opacity-70" />
+          <SilverLights />
+          <div className="dots-bg pointer-events-none absolute inset-0 opacity-60" />
           <div className="relative mx-auto max-w-6xl px-4 pb-16 pt-12 sm:px-6 sm:pt-16 lg:pb-24 lg:pt-20">
             <div className="max-w-3xl">
-              <p className="text-sm font-bold uppercase tracking-[0.14em] text-steel">Um ERP, quatro sistemas</p>
-              <h1 className="mt-3 font-marca text-[2.4rem] font-extrabold leading-[1.04] tracking-tight sm:text-5xl lg:text-[3.6rem]">
+              <p className="inline-flex items-center gap-2 rounded-full border border-ink-600 bg-ink-800/70 px-3.5 py-1.5 text-xs font-semibold tracking-wide text-mist-300 shadow-card backdrop-blur">
+                <span className="h-1.5 w-1.5 rounded-full bg-silver" />
+                Um ERP, {countWord(SEGMENTS.length)} sistemas
+              </p>
+              <h1 className="mt-5 bg-gradient-to-b from-mist-100 to-mist-300 bg-clip-text font-marca text-[2.4rem] font-extrabold leading-[1.04] tracking-tight text-transparent sm:text-5xl lg:text-[3.6rem]">
                 Qual sistema o seu negócio precisa?
               </h1>
-              <p className="mt-5 max-w-2xl text-base leading-relaxed text-mist-300 sm:text-lg">
+              <p className="mt-5 max-w-2xl text-base leading-relaxed text-mist-500 sm:text-lg">
                 Escolha o seu tipo de negócio e entre direto no sistema feito para ele. Cada um já vem com as telas, os cadastros, o financeiro e até o visual certos, em um painel só seu.
               </p>
             </div>
 
-            <div className="mt-10 grid gap-5 sm:grid-cols-2 xl:grid-cols-4" role="list">
-              {SEGMENTS.map((s) => {
+            <div className="silver-rule mt-10" aria-hidden="true" />
+
+            <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-6" role="list">
+              {SEGMENTS.map((s, i) => {
                 const active = s.id === segmentId;
                 return (
                   <article
                     key={s.id}
                     role="listitem"
                     data-segment={s.id}
-                    className={`card relative flex flex-col overflow-hidden p-6 ${active ? "!border-steel/60 shadow-pop" : ""}`}
-                    style={{ borderTop: `4px solid ${s.tone}` }}
+                    className={`card group relative flex flex-col overflow-hidden p-6 ${cardSpan(i, SEGMENTS.length)} ${active ? "!border-steel/50 shadow-pop" : ""}`}
                   >
-                    {/* cada cartão já mostra a paleta e as figuras do seu sistema */}
-                    <SegmentArt segment={s.id} count={6} className="text-steel opacity-[0.10]" />
-                    <span className="icon-chip relative !h-12 !w-12 text-white" style={{ background: s.tone }}>
-                      <Icon name={s.icon} size={24} />
+                    {/* fio de luz no topo, na cor do sistema */}
+                    <span
+                      className="pointer-events-none absolute inset-x-0 top-0 h-px"
+                      style={{ background: `linear-gradient(90deg, transparent, ${s.tone}, transparent)` }}
+                    />
+                    <span
+                      className="icon-chip relative !h-11 !w-11"
+                      style={{ color: s.tone, background: `${s.tone}14`, boxShadow: `inset 0 0 0 1px ${s.tone}2e` }}
+                    >
+                      <Icon name={s.icon} size={22} />
                     </span>
                     <h2 className="mt-4 font-marca text-2xl font-bold leading-tight">{s.label}</h2>
                     <p className="mt-1 text-sm font-semibold text-mist-300">{s.audience}</p>
@@ -269,7 +160,7 @@ export default function Landing() {
                     <ul className="mt-4 space-y-2 text-sm text-mist-300">
                       {s.highlights.map((h) => (
                         <li key={h} className="flex gap-2.5">
-                          <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-steel/15 text-steel">
+                          <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-ink-700 text-steel">
                             <Icon name="check" size={12} />
                           </span>
                           {h}
@@ -306,7 +197,7 @@ export default function Landing() {
           className="relative scroll-mt-20 overflow-hidden border-y border-ink-600/70"
           style={{ backgroundColor: "rgb(var(--c-ink-900))", backgroundImage: "radial-gradient(900px 420px at 90% 0%, var(--bg-glow-a), transparent 65%), radial-gradient(700px 420px at 0% 100%, var(--bg-glow-b), transparent 60%)" }}
         >
-          <SegmentArt segment={segmentId} className="text-steel opacity-[0.08]" />
+          <SegmentArt segment={segmentId} className="text-steel opacity-[0.05]" />
           <div className="relative mx-auto max-w-6xl px-4 py-14 sm:px-6 lg:py-20">
             <div role="tablist" aria-label="Sistema" className="mb-10 flex flex-wrap gap-2">
               {SEGMENTS.map((s) => {
@@ -546,18 +437,19 @@ export default function Landing() {
         {/* ----------------------------- Chamada final ----------------------------- */}
         <section className="px-4 py-16 sm:px-6 lg:py-24">
           <div
-            className="mx-auto max-w-6xl overflow-hidden rounded-3xl border border-white/10 px-6 py-12 text-white sm:px-12 sm:py-16"
+            className="relative mx-auto max-w-6xl overflow-hidden rounded-3xl border border-white/10 px-6 py-12 text-white sm:px-12 sm:py-16"
             style={{ background: "radial-gradient(120% 140% at 10% 0%, #1d2330 0%, #0c0e13 65%)" }}
           >
-            <h2 className="max-w-2xl font-marca text-3xl font-bold leading-tight tracking-tight sm:text-4xl">
+            <SilverLights beam={false} className="opacity-80" />
+            <h2 className="relative max-w-2xl font-marca text-3xl font-bold leading-tight tracking-tight sm:text-4xl">
               Crie seu painel de {segment.shortLabel.toLowerCase()} agora e organize o negócio ainda esta semana.
             </h2>
-            <ol className="mt-8 grid gap-4 text-sm text-white/70 sm:grid-cols-3">
+            <ol className="relative mt-8 grid gap-4 text-sm text-white/70 sm:grid-cols-3">
               <li><span className="font-bold text-white">1. {content.steps[0]}</span> Prepara as telas certas.</li>
               <li><span className="font-bold text-white">2. {content.steps[1]}</span> Você define o código de acesso.</li>
               <li><span className="font-bold text-white">3. {content.steps[2]}</span> Comece a usar no mesmo dia.</li>
             </ol>
-            <div className="mt-10 flex flex-wrap items-center gap-4">
+            <div className="relative mt-10 flex flex-wrap items-center gap-4">
               <button
                 onClick={() => start()}
                 className="inline-flex items-center gap-2 rounded-xl bg-white px-6 py-3 text-base font-bold text-[#0c0e13] transition-transform hover:-translate-y-0.5 active:scale-[0.97]"
@@ -575,7 +467,7 @@ export default function Landing() {
       <footer className="border-t border-ink-600/70">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-8 gap-y-3 px-4 py-8 text-sm text-mist-500 sm:px-6">
           <span className="font-semibold text-mist-300">RIKVEN Sistemas</span>
-          <span>Sistemas de gestão para locação, clínicas, oficinas e lojas</span>
+          <span>Sistemas de gestão para {segmentsSentence()}</span>
           <span className="ml-auto flex gap-5">
             <Link to="/login" className="hover:text-mist-100">
               Entrar

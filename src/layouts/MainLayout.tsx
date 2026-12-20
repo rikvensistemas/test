@@ -1,9 +1,10 @@
-import React, { useEffect, useState } from "react";
+import React, { Suspense, useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { BrandLockup } from "../components/InteractiveLogo";
+import { PageLoader } from "../components/PageLoader";
 import { GlobalSearch } from "../components/GlobalSearch";
 import { SegmentSearch } from "../components/SegmentSearch";
-import { SegmentArt, SegmentArtCluster } from "../components/SegmentArt";
+import { SegmentArtCluster } from "../components/SegmentArt";
 import { SegmentNotifications } from "../components/SegmentNotifications";
 import { Icon, IconName } from "../components/Icon";
 import { NotificationsBell } from "../components/NotificationsBell";
@@ -38,7 +39,7 @@ const NAV_ITEMS: NavItem[] = [
   { to: "/", label: "Dashboard", icon: "dashboard", group: "Operação", moduleKey: "dashboard" },
 
   // Locação
-  { to: "/agendamentos-clientes", label: "AGENDAMENTOS COM CLIENTES", icon: "calendarCheck", group: "Operação", moduleKey: "bookings" },
+  { to: "/agendamentos-clientes", label: "Agendamentos", icon: "calendarCheck", group: "Operação", moduleKey: "bookings" },
   { to: "/agenda", label: "Agenda", icon: "calendar", group: "Operação", moduleKey: "calendar", segments: LOC },
   { to: "/clientes", label: "Clientes", icon: "users", group: "Operação", moduleKey: "clients", segments: [...LOC, ...OFI, ...LOJ, ...BAR] },
   { to: "/estoque", label: "Estoque", icon: "package", group: "Operação", moduleKey: "products", segments: LOC },
@@ -85,7 +86,14 @@ export function MainLayout() {
   const { user, can, isAdmin, tenant, niche, segment } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const [collapsed, setCollapsed] = useState(false);
+  // O menu recolhido é lembrado entre as visitas (e nunca quebra se o navegador bloquear o armazenamento).
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem("rikven-menu-collapsed") === "1";
+    } catch {
+      return false;
+    }
+  });
   const [mobileOpen, setMobileOpen] = useState(false);
   const { applyCompanyDefault } = useTheme();
 
@@ -122,6 +130,34 @@ export function MainLayout() {
 
   const initial = (user?.name || "?").trim().charAt(0).toUpperCase();
 
+  useEffect(() => {
+    try {
+      localStorage.setItem("rikven-menu-collapsed", collapsed ? "1" : "0");
+    } catch {
+      /* sem armazenamento: só não lembra */
+    }
+  }, [collapsed]);
+
+  // Gaveta do celular: Esc fecha e a página de trás não rola enquanto ela está aberta.
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMobileOpen(false);
+    };
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [mobileOpen]);
+
+  // Trocou de página: a gaveta fecha sozinha.
+  useEffect(() => {
+    setMobileOpen(false);
+  }, [location.pathname]);
+
   // Tema do sistema: o CSS troca a paleta inteira quando <html data-segment="..."> muda.
   useEffect(() => {
     const root = document.documentElement;
@@ -133,14 +169,12 @@ export function MainLayout() {
 
   return (
     <div className="relative min-h-screen">
-      {/* Figuras do sistema (peças, cruz, sacolas...) espalhadas ao fundo */}
-      <SegmentArt segment={segment.id} variant="page" className="text-steel opacity-[0.07] dark:opacity-[0.09]" />
-
       {/* Fundo escurecido atrás do menu, só quando ele está aberto como gaveta */}
       {mobileOpen && (
         <div
           className="fixed inset-0 bg-black/60 backdrop-blur-[2px] z-30 lg:hidden"
           onClick={() => setMobileOpen(false)}
+          aria-hidden="true"
         />
       )}
 
@@ -178,7 +212,7 @@ export function MainLayout() {
           )}
         </div>
 
-        <nav className="flex-1 py-3 px-2 overflow-y-auto overscroll-contain">
+        <nav className="flex-1 py-3 px-2 overflow-y-auto overscroll-contain" aria-label="Menu principal">
           {groups.map((g, gi) => (
             <div key={g.name} className={gi > 0 ? "mt-4" : ""}>
               <p
@@ -222,6 +256,7 @@ export function MainLayout() {
             onClick={() => setCollapsed((c) => !c)}
             className="btn-ghost w-full !justify-start text-xs mb-3 hidden lg:flex"
             aria-label={collapsed ? "Expandir menu" : "Recolher menu"}
+            aria-expanded={!collapsed}
           >
             <Icon name={collapsed ? "chevronsRight" : "chevronsLeft"} size={16} />
             <span className={collapsed ? "hidden" : ""}>Recolher menu</span>
@@ -258,6 +293,7 @@ export function MainLayout() {
               setMobileOpen(true);
             }}
             aria-label="Abrir menu"
+            aria-expanded={mobileOpen}
           >
             <Icon name="menu" size={18} />
           </button>
@@ -282,7 +318,9 @@ export function MainLayout() {
           {/* key = rota: a cada troca de página o conteúdo entra com um fade suave */}
           <div key={location.pathname} className="page-enter">
             <TrialBanner />
-            <Outlet />
+            <Suspense fallback={<PageLoader />}>
+              <Outlet />
+            </Suspense>
           </div>
         </main>
       </div>

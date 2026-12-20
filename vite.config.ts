@@ -6,4 +6,20 @@ import react from "@vitejs/plugin-react";
 export default defineConfig({
   plugins: [react()],
   base: "./",
+  build: {
+    rollupOptions: {
+      output: {
+        // Bibliotecas grandes ficam em arquivos próprios: mudam raramente, então o
+        // navegador as mantém em cache entre um deploy e outro.
+        manualChunks(id) {
+          if (!id.includes("node_modules")) return undefined;
+          if (id.includes("firebase") || id.includes("@firebase")) return "vendor-firebase";
+          if (id.includes("recharts") || id.includes("d3-") || id.includes("victory-vendor")) return "vendor-charts";
+          if (id.includes("react-router") || id.includes("@remix-run")) return "vendor-router";
+          if (/node_modules\/(react|react-dom|scheduler)\//.test(id)) return "vendor-react";
+          return undefined;
+        },
+      },
+    },
+  },
 });

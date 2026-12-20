@@ -1,49 +1,79 @@
-import React, { useEffect } from "react";
+import React, { Suspense, useEffect } from "react";
 import { HashRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "./hooks/useAuth";
 import { AuthProvider } from "./contexts/AuthContext";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import { MainLayout } from "./layouts/MainLayout";
+import { PageLoader } from "./components/PageLoader";
 import Login from "./pages/Login";
 import Landing from "./pages/Landing/Landing";
 import Signup from "./pages/Signup/Signup";
-import Dashboard from "./pages/Dashboard/Dashboard";
-import ClientsList from "./pages/Clients/ClientsList";
-import ProductsList from "./pages/Products/ProductsList";
-import OrdersList from "./pages/Orders/OrdersList";
-import Settings from "./pages/Settings/Settings";
-import Financial from "./pages/Financial/Financial";
-import Expenses from "./pages/Expenses/Expenses";
-import CashFlow from "./pages/CashFlow/CashFlow";
-import CalendarPage from "./pages/Calendar/CalendarPage";
-import InvoicesPage from "./pages/Invoices/InvoicesPage";
-import Reports from "./pages/Reports/Reports";
-import PickingList from "./pages/PickingList/PickingList";
-import LogsPage from "./pages/Logs/LogsPage";
-import MeasureGuidePage from "./pages/MeasureGuide/MeasureGuidePage";
-import DatabasePage from "./pages/Database/DatabasePage";
-import Central from "./pages/Central/Central";
 import { SUPPORT_KEY } from "./services/AuthService";
 import { SegmentId } from "./utils/segments";
-import ClinicDashboard from "./pages/Clinic/ClinicDashboard";
-import PatientsList from "./pages/Clinic/PatientsList";
-import AppointmentsPage from "./pages/Clinic/AppointmentsPage";
-import WorkshopDashboard from "./pages/Workshop/WorkshopDashboard";
-import CustomersList from "./pages/Workshop/CustomersList";
-import VehiclesList from "./pages/Workshop/VehiclesList";
-import ServiceOrdersList from "./pages/Workshop/ServiceOrdersList";
-import PartsList from "./pages/Workshop/PartsList";
-import StoreDashboard from "./pages/Store/StoreDashboard";
-import SalesPage from "./pages/Store/SalesPage";
-import StoreProductsPage from "./pages/Store/StoreProductsPage";
-import StaffPage from "./pages/Shared/StaffPage";
-import CatalogPage from "./pages/Shared/CatalogPage";
-import SegmentFinancial from "./pages/Shared/SegmentFinancial";
-import BookingsPage from "./pages/Bookings/BookingsPage";
-import PublicBooking from "./pages/Booking/PublicBooking";
-import BarberDashboard from "./pages/Barbearia/BarberDashboard";
-import BarberClients from "./pages/Barbearia/BarberClients";
+
+const Dashboard = lazyPage(() => import("./pages/Dashboard/Dashboard"));
+const ClientsList = lazyPage(() => import("./pages/Clients/ClientsList"));
+const ProductsList = lazyPage(() => import("./pages/Products/ProductsList"));
+const OrdersList = lazyPage(() => import("./pages/Orders/OrdersList"));
+const Settings = lazyPage(() => import("./pages/Settings/Settings"));
+const Financial = lazyPage(() => import("./pages/Financial/Financial"));
+const Expenses = lazyPage(() => import("./pages/Expenses/Expenses"));
+const CashFlow = lazyPage(() => import("./pages/CashFlow/CashFlow"));
+const CalendarPage = lazyPage(() => import("./pages/Calendar/CalendarPage"));
+const InvoicesPage = lazyPage(() => import("./pages/Invoices/InvoicesPage"));
+const Reports = lazyPage(() => import("./pages/Reports/Reports"));
+const PickingList = lazyPage(() => import("./pages/PickingList/PickingList"));
+const LogsPage = lazyPage(() => import("./pages/Logs/LogsPage"));
+const MeasureGuidePage = lazyPage(() => import("./pages/MeasureGuide/MeasureGuidePage"));
+const DatabasePage = lazyPage(() => import("./pages/Database/DatabasePage"));
+const Central = lazyPage(() => import("./pages/Central/Central"));
+const ClinicDashboard = lazyPage(() => import("./pages/Clinic/ClinicDashboard"));
+const PatientsList = lazyPage(() => import("./pages/Clinic/PatientsList"));
+const AppointmentsPage = lazyPage(() => import("./pages/Clinic/AppointmentsPage"));
+const WorkshopDashboard = lazyPage(() => import("./pages/Workshop/WorkshopDashboard"));
+const CustomersList = lazyPage(() => import("./pages/Workshop/CustomersList"));
+const VehiclesList = lazyPage(() => import("./pages/Workshop/VehiclesList"));
+const ServiceOrdersList = lazyPage(() => import("./pages/Workshop/ServiceOrdersList"));
+const PartsList = lazyPage(() => import("./pages/Workshop/PartsList"));
+const StoreDashboard = lazyPage(() => import("./pages/Store/StoreDashboard"));
+const SalesPage = lazyPage(() => import("./pages/Store/SalesPage"));
+const StoreProductsPage = lazyPage(() => import("./pages/Store/StoreProductsPage"));
+const StaffPage = lazyPage(() => import("./pages/Shared/StaffPage"));
+const CatalogPage = lazyPage(() => import("./pages/Shared/CatalogPage"));
+const SegmentFinancial = lazyPage(() => import("./pages/Shared/SegmentFinancial"));
+const BookingsPage = lazyPage(() => import("./pages/Bookings/BookingsPage"));
+const PublicBooking = lazyPage(() => import("./pages/Booking/PublicBooking"));
+const BarberDashboard = lazyPage(() => import("./pages/Barbearia/BarberDashboard"));
+const BarberClients = lazyPage(() => import("./pages/Barbearia/BarberClients"));
+
+/* ==========================================================================
+   Carregamento sob demanda: cada tela vira um arquivo separado, baixado só
+   quando a pessoa abre aquela tela. Antes, o navegador baixava as telas dos
+   cinco sistemas de uma vez (um único arquivo de ~2,6 MB), mesmo na página
+   inicial.
+
+   Se um deploy novo trocar os arquivos enquanto a pessoa está com a aba
+   aberta, o arquivo antigo some e o download falha: nesse caso a página
+   recarrega uma única vez para pegar a versão nova.
+   ========================================================================== */
+const RELOAD_FLAG = "rikven-chunk-reload";
+function lazyPage<T extends React.ComponentType<any>>(factory: () => Promise<{ default: T }>) {
+  return React.lazy(async () => {
+    try {
+      const mod = await factory();
+      sessionStorage.removeItem(RELOAD_FLAG);
+      return mod;
+    } catch (err) {
+      if (sessionStorage.getItem(RELOAD_FLAG) !== "1") {
+        sessionStorage.setItem(RELOAD_FLAG, "1");
+        window.location.reload();
+        return new Promise<never>(() => {});
+      }
+      throw err;
+    }
+  });
+}
 
 /** Só mostra a tela se o painel for de um dos sistemas indicados; senão volta ao início. */
 function Only({ segments, children }: { segments: SegmentId[]; children: React.ReactNode }) {
@@ -77,7 +107,7 @@ function RootGate() {
   const { pathname } = useLocation();
 
   if (loading) {
-    return <div className="h-screen flex items-center justify-center bg-ink-900 text-mist-500">Carregando...</div>;
+    return <PageLoader fullScreen />;
   }
   if (!isAuthenticated) {
     return pathname === "/" ? <Landing /> : <Navigate to="/login" replace />;
@@ -127,6 +157,7 @@ export default function App() {
     <AuthProvider>
       {/* HashRouter evita configuração extra de servidor no GitHub Pages */}
       <HashRouter>
+        <Suspense fallback={<PageLoader fullScreen />}>
         <Routes>
           <Route path="/login" element={<Login />} />
           <Route path="/inicio" element={<Landing />} />
@@ -190,6 +221,7 @@ export default function App() {
             <Route path="servicos" element={<Only segments={["oficina"]}><ProtectedRoute requiredModule="catalog"><CatalogPage /></ProtectedRoute></Only>} />
           </Route>
         </Routes>
+        </Suspense>
       </HashRouter>
     </AuthProvider>
     </ThemeProvider>

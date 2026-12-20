@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { BrandMark, BrandWordmark } from "../../components/BrandMark";
+import { BrandMark } from "../../components/BrandMark";
+import { BrandLockup } from "../../components/InteractiveLogo";
+import { SilverLights } from "../../components/SilverLights";
 import { Icon } from "../../components/Icon";
 import { ThemeToggle } from "../../components/ThemeToggle";
 import { useAuth } from "../../hooks/useAuth";
@@ -137,10 +139,10 @@ export default function Signup() {
         style={{ background: "radial-gradient(120% 130% at 20% 0%, #1d2330 0%, #0c0e13 65%)" }}
       >
         {/* figuras do sistema escolhido: mudam quando a pessoa troca de sistema */}
-        <SegmentArt segment={segmentId} count={9} className="text-white opacity-[0.08]" />
-        <Link to="/inicio" className="relative flex items-center gap-3" aria-label="Voltar para a página inicial">
-          <BrandMark height={28} />
-          <BrandWordmark width={118} />
+        <SilverLights beam={false} />
+        <SegmentArt segment={segmentId} count={9} className="text-white opacity-[0.05]" />
+        <Link to="/inicio" className="relative flex items-center" aria-label="Voltar para a página inicial">
+          <BrandLockup as="span" markHeight={28} wordmarkWidth={118} />
         </Link>
 
         <div className="relative mt-auto pb-6">

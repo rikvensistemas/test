@@ -1,7 +1,8 @@
-# RIKVEN Sistemas — Sistema de Locação
+# RIKVEN Sistemas — ERP multissistema
 
-Sistema de gestão para locação e venda (pedidos, clientes, estoque, financeiro,
-caixa, agenda, relatórios e documentos). Feito em **React + TypeScript + Vite**,
+ERP com cinco sistemas prontos — **locação, clínicas, oficinas, lojas e barbearias** —
+cada um com suas telas, cadastros, agenda, financeiro e documentos. O sistema de
+locação inclui pedidos, estoque, caixa, relatórios e contratos em PDF. Feito em **React + TypeScript + Vite**,
 com **Firebase** (Authentication + Firestore) e **Cloudinary** (fotos),
 hospedado no **GitHub Pages**. Funciona 100% no navegador, sem servidor próprio.
 

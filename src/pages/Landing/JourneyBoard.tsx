@@ -52,6 +52,11 @@ export function JourneyBoard({ journey }: { journey: Journey }) {
         }}
       />
 
+      <div
+        className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full opacity-70 blur-3xl"
+        style={{ background: "radial-gradient(closest-side, rgb(255 255 255 / 0.14), transparent 70%)" }}
+      />
+
       <div className="relative">
         <div className="flex items-center justify-between gap-3 text-xs text-white/55">
           <span className="font-semibold text-white/80">{journey.heading}</span>
@@ -63,15 +68,15 @@ export function JourneyBoard({ journey }: { journey: Journey }) {
             className="absolute -top-11 z-10 w-0 transition-[left] duration-[900ms] ease-[cubic-bezier(.65,0,.25,1)] motion-reduce:transition-none"
             style={{ left: `calc(12px + (100% - 24px) * ${pct / 100})` }}
           >
-            <div className="relative w-max -translate-x-1/2 whitespace-nowrap rounded-lg bg-champagne px-2.5 py-1 text-[11px] font-extrabold tracking-wide text-[#1a1408] shadow-[0_8px_18px_-8px_rgb(0_0_0/0.8)]">
+            <div className="relative w-max -translate-x-1/2 whitespace-nowrap rounded-lg bg-gradient-to-b from-white to-[#cfd4de] px-2.5 py-1 text-[11px] font-extrabold tracking-wide text-[#0c0e13] shadow-[0_8px_18px_-8px_rgb(0_0_0/0.8)]">
               {journey.tag}
-              <span className="absolute left-1/2 top-full -translate-x-1/2 border-x-[6px] border-t-[7px] border-x-transparent border-t-champagne" />
+              <span className="absolute left-1/2 top-full -translate-x-1/2 border-x-[6px] border-t-[7px] border-x-transparent border-t-[#cfd4de]" />
             </div>
           </div>
 
           <div className="absolute left-[12px] right-[12px] top-[11px] h-[3px] rounded-full bg-white/20" />
           <div
-            className="absolute left-[12px] top-[11px] h-[3px] rounded-full bg-steel transition-[width] duration-[900ms] ease-[cubic-bezier(.65,0,.25,1)] motion-reduce:transition-none"
+            className="absolute left-[12px] top-[11px] h-[3px] rounded-full bg-gradient-to-r from-white/50 to-white transition-[width] duration-[900ms] ease-[cubic-bezier(.65,0,.25,1)] motion-reduce:transition-none"
             style={{ width: `calc((100% - 24px) * ${pct / 100})` }}
           />
 
@@ -88,9 +93,9 @@ export function JourneyBoard({ journey }: { journey: Journey }) {
                     aria-current={current ? "step" : undefined}
                     className={`relative flex h-6 w-6 items-center justify-center rounded-full border-2 transition-colors ${
                       current
-                        ? "border-steel bg-steel text-white"
+                        ? "border-white bg-white text-[#0c0e13] shadow-[0_0_14px_rgb(255_255_255/0.45)]"
                         : done
-                        ? "border-steel bg-[#0c0e13] text-steel"
+                        ? "border-white/60 bg-[#0c0e13] text-white"
                         : "border-white/25 bg-[#0c0e13] text-transparent hover:border-white/55"
                     }`}
                   >
@@ -106,7 +111,7 @@ export function JourneyBoard({ journey }: { journey: Journey }) {
         </div>
 
         <div className="min-h-[104px] sm:min-h-[92px]" aria-live="polite">
-          <p className="text-[11px] font-semibold text-steel-soft sm:hidden">{stage.label}</p>
+          <p className="text-[11px] font-semibold text-white/70 sm:hidden">{stage.label}</p>
           <p className="font-marca text-xl font-bold leading-snug sm:text-2xl">{stage.title}</p>
           <p className="mt-1.5 max-w-md text-sm leading-relaxed text-white/60">{stage.note}</p>
         </div>

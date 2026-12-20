@@ -4,39 +4,41 @@ import wordmarkUrl from "../assets/logo-wordmark.png";
 import fullUrl from "../assets/logo-full.png";
 
 /**
- * Logo RIKVEN clicável. Ao clicar:
- *  - a logo gira / "pula";
- *  - um reflexo de luz atravessa o metal (a própria imagem serve de máscara,
- *    então o brilho só aparece em cima do desenho, nunca no fundo);
- *  - uma onda e faíscas de diamante saem do centro.
- * Cliques rápidos em sequência (5 em ~1 segundo) disparam uma versão maior.
- * Quem usa "reduzir movimento" no sistema não vê giro nem faíscas.
+ * Logo RIKVEN — animação minimalista em prata.
+ *
+ *  - ao aparecer: sai do desfoque e um reflexo atravessa o metal;
+ *  - em repouso: a cada ~9 segundos um brilho lento passa (primeiro pelo "R",
+ *    depois pelo nome);
+ *  - com o mouse por cima: um reflexo suave acompanha o cursor;
+ *  - ao clicar: uma varredura de luz, um anel fino e algumas luzes prateadas
+ *    que sobem e somem. Nada gira e nada é colorido.
+ *
+ * Todo reflexo usa a própria imagem como máscara, então a luz só aparece em
+ * cima do desenho, nunca no fundo. Quem usa "reduzir movimento" no sistema vê
+ * a logo parada (os estilos ficam em src/index.css).
  */
 
-const STAR = "M12 0C12 7 17 12 24 12C17 12 12 17 12 24C12 17 7 12 0 12C7 12 12 7 12 0Z";
-const SPARKLE_COLORS = ["#FFFFFF", "#CFE6FF", "#9FD0FF", "#E4CFA0", "#D9DEE8"];
-
-interface Sparkle {
+interface Mote {
   id: number;
-  dx: number;
-  dy: number;
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
   size: number;
-  rot: number;
   delay: number;
   dur: number;
-  color: string;
 }
 interface BurstState {
   id: number;
   big: boolean;
-  sparkles: Sparkle[];
+  motes: Mote[];
 }
 
 function prefersReducedMotion() {
   return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
-/** Controla o disparo, a contagem de cliques seguidos e a limpeza das faíscas. */
+/** Controla o disparo, a contagem de cliques seguidos e a limpeza das luzes. */
 function useBurst(spread: number) {
   const [burst, setBurst] = useState<BurstState | null>(null);
   const combo = useRef({ count: 0, last: 0 });
@@ -48,28 +50,31 @@ function useBurst(spread: number) {
     const now = Date.now();
     combo.current.count = now - combo.current.last < 1200 ? combo.current.count + 1 : 1;
     combo.current.last = now;
+    // cliques rápidos em sequência (5 em ~1 segundo) soltam mais luzes
     const big = combo.current.count >= 5;
     if (big) combo.current.count = 0;
 
-    const n = big ? 22 : 9;
-    const sparkles: Sparkle[] = Array.from({ length: n }, (_, i) => {
-      const angle = ((360 / n) * i + Math.random() * 22 - 11) * (Math.PI / 180);
-      const dist = ((big ? 70 : 46) + Math.random() * (big ? 60 : 34)) * spread;
+    const n = big ? 16 : 7;
+    const motes: Mote[] = Array.from({ length: n }, (_, i) => {
+      const angle = ((360 / n) * i + Math.random() * 40 - 20) * (Math.PI / 180);
+      const r0 = (6 + Math.random() * 14) * spread;
+      const r1 = (30 + Math.random() * (big ? 70 : 42)) * spread;
       return {
         id: i,
-        dx: Math.cos(angle) * dist,
-        dy: Math.sin(angle) * dist,
-        size: (8 + Math.random() * (big ? 12 : 8)) * Math.min(spread, 1.6),
-        rot: (Math.random() > 0.5 ? 1 : -1) * (120 + Math.random() * 200),
-        delay: Math.random() * 0.12,
-        dur: 0.7 + Math.random() * 0.35,
-        color: SPARKLE_COLORS[i % SPARKLE_COLORS.length],
+        x0: Math.cos(angle) * r0,
+        y0: Math.sin(angle) * r0,
+        // as luzes sobem um pouco enquanto se afastam
+        x1: Math.cos(angle) * r1,
+        y1: Math.sin(angle) * r1 - 18 * spread,
+        size: (3 + Math.random() * 5) * Math.min(spread, 1.7),
+        delay: Math.random() * 0.18,
+        dur: 1.2 + Math.random() * 0.7,
       };
     });
 
-    setBurst((prev) => ({ id: (prev?.id ?? 0) + 1, big, sparkles }));
+    setBurst((prev) => ({ id: (prev?.id ?? 0) + 1, big, motes }));
     window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setBurst(null), 1700);
+    timer.current = window.setTimeout(() => setBurst(null), 2200);
     return { big };
   }, [spread]);
 
@@ -80,132 +85,144 @@ function Burst({ burst, ringScale }: { burst: BurstState | null; ringScale: numb
   if (!burst) return null;
   return (
     <span key={burst.id} className="pointer-events-none absolute inset-0 z-10" aria-hidden="true">
-      <span className="logo-ring" style={{ "--ring-scale": burst.big ? ringScale * 1.5 : ringScale } as React.CSSProperties} />
-      {burst.sparkles.map((s) => (
-        <svg
-          key={s.id}
-          className="logo-sparkle"
-          viewBox="0 0 24 24"
+      <span className="logo-ripple" style={{ "--ring-scale": burst.big ? ringScale * 1.4 : ringScale } as React.CSSProperties} />
+      {burst.big && (
+        <span className="logo-ripple" style={{ "--ring-scale": ringScale * 0.75, animationDelay: "0.18s" } as React.CSSProperties} />
+      )}
+      {burst.motes.map((m) => (
+        <span
+          key={m.id}
+          className="logo-mote"
           style={
             {
-              "--dx": `${s.dx}px`,
-              "--dy": `${s.dy}px`,
-              "--s": `${s.size}px`,
-              "--rot": `${s.rot}deg`,
-              "--delay": `${s.delay}s`,
-              "--dur": `${s.dur}s`,
+              "--x0": `${m.x0}px`,
+              "--y0": `${m.y0}px`,
+              "--x1": `${m.x1}px`,
+              "--y1": `${m.y1}px`,
+              "--s": `${m.size}px`,
+              "--delay": `${m.delay}s`,
+              "--dur": `${m.dur}s`,
             } as React.CSSProperties
           }
-        >
-          <path d={STAR} fill={s.color} />
-        </svg>
+        />
       ))}
     </span>
   );
 }
 
-/** Imagem + reflexo (mascarado pela própria imagem). */
-function ShineImg({
+/** Imagem + camadas de luz (respiração, reflexo do mouse e varredura do clique). */
+function LightImg({
   src,
   alt,
   style,
-  shineKey,
+  sweepKey,
+  sheenDelay = 1.4,
+  enterDelay = 0,
 }: {
   src: string;
   alt: string;
   style: React.CSSProperties;
-  shineKey?: number;
+  sweepKey?: number;
+  /** Atraso do brilho de respiração, para a luz passar do "R" para o nome. */
+  sheenDelay?: number;
+  enterDelay?: number;
 }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const mask: React.CSSProperties = { WebkitMaskImage: `url(${src})`, maskImage: `url(${src})` };
+
+  function handleMove(e: React.PointerEvent<HTMLSpanElement>) {
+    if (e.pointerType === "touch") return;
+    const el = ref.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    el.style.setProperty("--mx", `${(((e.clientX - r.left) / r.width) * 100).toFixed(1)}%`);
+    el.style.setProperty("--my", `${(((e.clientY - r.top) / r.height) * 100).toFixed(1)}%`);
+  }
+
   return (
-    <span className="relative inline-flex">
-      <img src={src} alt={alt} style={style} draggable={false} />
-      {shineKey ? (
-        <span
-          key={shineKey}
-          className="logo-shine"
-          aria-hidden="true"
-          style={{ WebkitMaskImage: `url(${src})`, maskImage: `url(${src})` }}
-        />
-      ) : null}
+    <span
+      ref={ref}
+      className="relative inline-flex"
+      onPointerMove={handleMove}
+      style={{ "--enter-delay": `${enterDelay}s`, "--sheen-delay": `${sheenDelay}s` } as React.CSSProperties}
+    >
+      <img src={src} alt={alt} style={style} draggable={false} className="logo-enter" />
+      <span className="logo-layer logo-sheen" aria-hidden="true" style={mask} />
+      <span className="logo-layer logo-spot" aria-hidden="true" style={mask} />
+      {sweepKey ? <span key={sweepKey} className="logo-layer logo-sweep" aria-hidden="true" style={mask} /> : null}
     </span>
   );
 }
 
-function spinY(el: HTMLElement | null, turns: number) {
+/** Pulso bem leve ao clicar (sem giro). */
+function breathe(el: HTMLElement | null, amount = 1.035) {
   if (!el || prefersReducedMotion()) return;
-  const deg = 360 * turns;
-  el.animate(
-    [
-      { transform: "perspective(600px) rotateY(0deg) scale(1)" },
-      { transform: `perspective(600px) rotateY(${deg * 0.55}deg) scale(${turns > 1 ? 1.45 : 1.3})`, offset: 0.5 },
-      { transform: `perspective(600px) rotateY(${deg}deg) scale(1)` },
-    ],
-    { duration: turns > 1 ? 1500 : 950, easing: "cubic-bezier(.3,1.2,.5,1)" }
-  );
+  el.animate([{ transform: "scale(1)" }, { transform: `scale(${amount})`, offset: 0.4 }, { transform: "scale(1)" }], {
+    duration: 700,
+    easing: "cubic-bezier(.2,.7,.2,1)",
+  });
 }
 
-function pop(el: HTMLElement | null) {
-  if (!el || prefersReducedMotion()) return;
-  el.animate(
-    [
-      { transform: "scale(1) rotate(0deg)" },
-      { transform: "scale(1.1) rotate(-1.5deg)", offset: 0.35 },
-      { transform: "scale(0.985) rotate(0.6deg)", offset: 0.7 },
-      { transform: "scale(1) rotate(0deg)" },
-    ],
-    { duration: 600, easing: "cubic-bezier(.3,1.6,.5,1)" }
-  );
-}
-
-/** Logo do menu lateral: o "R" gira; no menu recolhido só aparece o "R". */
+/**
+ * Logo do menu lateral e dos cabeçalhos. No menu recolhido só aparece o "R".
+ * Use `as="span"` quando ela já estiver dentro de um link (sem clique próprio).
+ */
 export function BrandLockup({
   markHeight = 26,
   wordmarkWidth = 124,
   wordmarkClassName = "",
+  as = "button",
 }: {
   markHeight?: number;
   wordmarkWidth?: number;
   wordmarkClassName?: string;
+  as?: "button" | "span";
 }) {
   const { burst, trigger } = useBurst(1);
-  const markRef = useRef<HTMLSpanElement>(null);
-  const wordRef = useRef<HTMLSpanElement>(null);
+  const bodyRef = useRef<HTMLSpanElement>(null);
 
   function handleClick() {
-    const { big } = trigger();
-    spinY(markRef.current, big ? 2 : 1);
-    pop(wordRef.current);
+    trigger();
+    breathe(bodyRef.current, 1.04);
   }
 
-  return (
-    <button
-      type="button"
-      className="logo-btn gap-3"
-      onClick={handleClick}
-      aria-label="Logo RIKVEN Sistemas. Clique para ver o brilho."
-      title="RIKVEN Sistemas"
-    >
-      <span ref={markRef} className="relative inline-flex shrink-0">
-        <ShineImg src={markUrl} alt="" style={{ height: markHeight, width: "auto" }} shineKey={burst?.id} />
+  const inner = (
+    <span ref={bodyRef} className="relative inline-flex items-center gap-3">
+      <span className="relative inline-flex shrink-0">
+        <LightImg src={markUrl} alt="" style={{ height: markHeight, width: "auto" }} sweepKey={burst?.id} sheenDelay={1.4} enterDelay={0} />
         <Burst burst={burst} ringScale={7} />
       </span>
-      <span ref={wordRef} className={`min-w-0 ${wordmarkClassName}`}>
-        <ShineImg src={wordmarkUrl} alt="RIKVEN Sistemas" style={{ width: wordmarkWidth, height: "auto" }} shineKey={burst?.id} />
+      <span className={`min-w-0 ${wordmarkClassName}`}>
+        <LightImg
+          src={wordmarkUrl}
+          alt="RIKVEN Sistemas"
+          style={{ width: wordmarkWidth, height: "auto" }}
+          sweepKey={burst?.id}
+          sheenDelay={1.75}
+          enterDelay={0.12}
+        />
       </span>
+    </span>
+  );
+
+  if (as === "span") return <span className="logo-static">{inner}</span>;
+
+  return (
+    <button type="button" className="logo-btn" onClick={handleClick} aria-label="Logo RIKVEN Sistemas. Clique para ver o brilho." title="RIKVEN Sistemas">
+      {inner}
     </button>
   );
 }
 
-/** Logo grande da tela de login: inclina seguindo o mouse e reage ao clique. */
+/** Logo grande da tela de login: respira, inclina de leve com o mouse e reage ao clique. */
 export function BrandHero({ width = 260 }: { width?: number }) {
-  const { burst, trigger } = useBurst(2.3);
+  const { burst, trigger } = useBurst(2.2);
   const tiltRef = useRef<HTMLSpanElement>(null);
   const bodyRef = useRef<HTMLSpanElement>(null);
 
   function handleClick() {
     const { big } = trigger();
-    if (big) spinY(bodyRef.current, 1);
-    else pop(bodyRef.current);
+    breathe(bodyRef.current, big ? 1.06 : 1.03);
   }
 
   function handleMove(e: React.PointerEvent<HTMLElement>) {
@@ -215,8 +232,9 @@ export function BrandHero({ width = 260 }: { width?: number }) {
     const r = e.currentTarget.getBoundingClientRect();
     const px = (e.clientX - r.left) / r.width - 0.5;
     const py = (e.clientY - r.top) / r.height - 0.5;
-    el.style.setProperty("--rx", `${(-py * 16).toFixed(2)}deg`);
-    el.style.setProperty("--ry", `${(px * 22).toFixed(2)}deg`);
+    // inclinação sutil: no máximo uns 5 graus
+    el.style.setProperty("--rx", `${(-py * 8).toFixed(2)}deg`);
+    el.style.setProperty("--ry", `${(px * 10).toFixed(2)}deg`);
   }
   function handleLeave() {
     tiltRef.current?.style.setProperty("--rx", "0deg");
@@ -232,10 +250,11 @@ export function BrandHero({ width = 260 }: { width?: number }) {
       onPointerLeave={handleLeave}
       aria-label="Logo RIKVEN Sistemas. Clique para ver o brilho."
     >
+      <span className="logo-halo" aria-hidden="true" />
       <span ref={tiltRef} className="logo-tilt relative inline-flex">
         <span ref={bodyRef} className="relative inline-flex">
-          <ShineImg src={fullUrl} alt="RIKVEN Sistemas" style={{ width, height: "auto" }} shineKey={burst?.id} />
-          <Burst burst={burst} ringScale={14} />
+          <LightImg src={fullUrl} alt="RIKVEN Sistemas" style={{ width, height: "auto" }} sweepKey={burst?.id} sheenDelay={1.6} enterDelay={0.05} />
+          <Burst burst={burst} ringScale={13} />
         </span>
       </span>
     </button>

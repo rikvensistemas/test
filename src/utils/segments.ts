@@ -138,3 +138,31 @@ export function isSegmentId(value: unknown): value is SegmentId {
 export function getSegment(id?: string | null): SegmentConfig {
   return SEGMENTS.find((s) => s.id === id) || SEGMENTS[0];
 }
+
+/* ---------------------------------------------------------------------------
+   Textos que dependem de QUANTOS sistemas existem. Ficam aqui, derivados da
+   lista SEGMENTS, para a página não "esquecer" de atualizar um número escrito
+   à mão quando um sistema novo é adicionado.
+   ------------------------------------------------------------------------- */
+const COUNT_WORDS = ["zero", "um", "dois", "três", "quatro", "cinco", "seis", "sete", "oito", "nove", "dez"];
+
+/** Número por extenso em português (até dez; acima disso, o próprio algarismo). */
+export function countWord(n: number): string {
+  return COUNT_WORDS[n] ?? String(n);
+}
+
+/** Como cada sistema aparece numa frase ("para locação, clínicas, oficinas..."). */
+const SEGMENT_PLURAL: Record<SegmentId, string> = {
+  locacao: "locação",
+  clinica: "clínicas",
+  oficina: "oficinas",
+  loja: "lojas",
+  barbearia: "barbearias",
+};
+
+/** "locação, clínicas, oficinas, lojas e barbearias" — sempre em dia com SEGMENTS. */
+export function segmentsSentence(): string {
+  const names = SEGMENTS.map((s) => SEGMENT_PLURAL[s.id] ?? s.shortLabel.toLowerCase());
+  if (names.length <= 1) return names.join("");
+  return `${names.slice(0, -1).join(", ")} e ${names[names.length - 1]}`;
+}
