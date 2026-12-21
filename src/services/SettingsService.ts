@@ -1,4 +1,6 @@
 import { doc, getDoc, onSnapshot, setDoc, serverTimestamp } from "firebase/firestore";
+import { getCurrentTenantId } from "../firebase/tenant";
+import { sharedListener } from "./sharedListener";
 import { db } from "../firebase/firebaseConfig";
 import { tdoc } from "../firebase/tenant";
 import { CompanySettings, DocumentSettings, OrderType } from "../types";
@@ -61,6 +63,7 @@ export const DEFAULT_COMPANY_SETTINGS: CompanySettings = {
   address: "",
   phone: "",
   email: "",
+  sellsProducts: false,
 };
 
 export const SettingsService = {
@@ -70,6 +73,23 @@ export const SettingsService = {
   },
   async saveCompany(data: CompanySettings) {
     await setDoc(companyRef(), { ...data, updatedAt: serverTimestamp() }, { merge: true });
+  },
+  /** Liga/desliga a venda de produtos (grava na hora, sem mexer nos outros dados da empresa). */
+  async setSellsProducts(value: boolean) {
+    await setDoc(companyRef(), { sellsProducts: value, updatedAt: serverTimestamp() }, { merge: true });
+  },
+  /** Igual a subscribeCompany, mas um único listener repartido entre as telas (menu, rotas, permissões). */
+  subscribeCompanyShared(cb: (v: CompanySettings) => void) {
+    return sharedListener<CompanySettings>(
+      `${getCurrentTenantId()}/companySettings-main`,
+      (next, fail) =>
+        onSnapshot(
+          companyRef(),
+          (snap) => next([snap.exists() ? ({ ...DEFAULT_COMPANY_SETTINGS, ...snap.data() } as CompanySettings) : DEFAULT_COMPANY_SETTINGS]),
+          fail
+        ),
+      (rows) => cb(rows[0] ?? DEFAULT_COMPANY_SETTINGS)
+    );
   },
   subscribeCompany(cb: (v: CompanySettings) => void) {
     return onSnapshot(companyRef(), (snap) => {

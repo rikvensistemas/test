@@ -40,11 +40,20 @@ export const ALL_MODULES: ModuleKey[] = [
 /** Módulos que existem em cada sistema — é o que aparece na matriz de permissões. */
 export const SEGMENT_MODULES: Record<SegmentId, ModuleKey[]> = {
   locacao: ["dashboard", "clients", "orders", "products", "financial", "reports", "contracts", "withdrawal", "settings", "cashFlow", "expenses", "calendar", "invoices", "bookings"],
-  clinica: ["dashboard", "patients", "appointments", "records", "catalog", "staff", "financial", "expenses", "settings", "bookings"],
-  oficina: ["dashboard", "clients", "vehicles", "serviceOrders", "parts", "catalog", "staff", "financial", "expenses", "settings", "bookings"],
+  // "sales" e "storeProducts" só aparecem nos três abaixo quando "Também vendo produtos" está ligado (ver EmployeesTab).
+  clinica: ["dashboard", "patients", "appointments", "records", "catalog", "staff", "sales", "storeProducts", "financial", "expenses", "settings", "bookings"],
+  oficina: ["dashboard", "clients", "vehicles", "serviceOrders", "parts", "catalog", "staff", "sales", "storeProducts", "financial", "expenses", "settings", "bookings"],
   loja: ["dashboard", "sales", "storeProducts", "clients", "financial", "expenses", "settings", "bookings"],
-  barbearia: ["dashboard", "clients", "bookings", "financial", "expenses", "settings"],
+  barbearia: ["dashboard", "clients", "bookings", "sales", "storeProducts", "financial", "expenses", "settings"],
 };
+
+/** Módulos da venda de produtos: só entram na matriz de permissões quando o painel vende produtos. */
+export const PRODUCT_SALES_MODULES: ModuleKey[] = ["sales", "storeProducts"];
+
+/** Módulos do sistema, escondendo os de venda de produtos quando o painel não vende. */
+export function segmentModules(segment: SegmentId, sellsProducts: boolean): ModuleKey[] {
+  return SEGMENT_MODULES[segment].filter((m) => sellsProducts || segment === "loja" || !PRODUCT_SALES_MODULES.includes(m));
+}
 
 export const ALL_ACTIONS: PermissionAction[] = ["view", "create", "edit", "delete", "print", "downloadPdf", "sendEmail"];
 
@@ -64,7 +73,8 @@ export function defaultSellerPermissions(segment: SegmentId = "locacao"): Permis
 
   if (segment === "barbearia") {
     // Recepção: vê a agenda e cadastra clientes. Financeiro só com liberação.
-    (["dashboard", "clients", "bookings"] as ModuleKey[]).forEach((m) => (perms[m] = { ...full }));
+    (["dashboard", "clients", "bookings", "sales"] as ModuleKey[]).forEach((m) => (perms[m] = { ...full }));
+    perms.storeProducts = { view: true };
     return perms;
   }
 
@@ -75,6 +85,8 @@ export function defaultSellerPermissions(segment: SegmentId = "locacao"): Permis
     perms.catalog = { view: true };
     perms.staff = { view: true };
     perms.bookings = { ...full };
+    perms.sales = { ...full };
+    perms.storeProducts = { view: true };
     return perms;
   }
 
@@ -91,6 +103,8 @@ export function defaultSellerPermissions(segment: SegmentId = "locacao"): Permis
     perms.catalog = { view: true };
     perms.staff = { view: true };
     perms.bookings = { ...full };
+    perms.sales = { ...full };
+    perms.storeProducts = { view: true };
     return perms;
   }
 

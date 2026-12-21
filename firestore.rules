@@ -225,6 +225,14 @@ service cloud.firestore {
         && getAfter(tenantPath(tid)).data.ownerUid == request.auth.uid;
     }
 
+    // Teste grátis máximo aceito no cadastro de um painel novo: a duração definida
+    // na Central (platformConfig/main, campo trialDays; padrão 30) + 1 dia de folga
+    // para diferença de relógio. Impede que alguém crie um painel com teste enorme.
+    function trialLimitDays() {
+      let cfg = /databases/$(database)/documents/platformConfig/main;
+      return (exists(cfg) ? get(cfg).data.get('trialDays', 30) : 30) + 1;
+    }
+
     // Dados públicos do painel (nome, nicho, fim do teste). Ler UM painel é
     // permitido para a tela de criação conferir se o código está livre e para
     // o login; listar todos os painéis NÃO é permitido.
@@ -241,10 +249,10 @@ service cloud.firestore {
         && request.resource.data.panelName is string
         && request.resource.data.panelName.size() > 0
         && request.resource.data.panelName.size() <= 60
-        && request.resource.data.trialEndsAt <= request.time + duration.value(15, 'd');
-      // O administrador só muda nome e cor (não mexe em plano, dono nem teste).
+        && request.resource.data.trialEndsAt <= request.time + duration.value(trialLimitDays(), 'd');
+      // O administrador só muda nome, cor, logo e tema (não mexe em plano, dono, teste nem assinatura).
       allow update: if tAdmin(tid)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['panelName', 'accent', 'updatedAt'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['panelName', 'accent', 'logoUrl', 'themeDefault', 'updatedAt'])
         && request.resource.data.panelName is string
         && request.resource.data.panelName.size() > 0
         && request.resource.data.panelName.size() <= 60;
@@ -360,7 +368,14 @@ service cloud.firestore {
       }
 
       // ---------------------------------------------------------------
-      // SISTEMA PARA LOJAS
+      // VENDA DE PRODUTOS (estoque + venda no balcão, com código de barras)
+      // Usada pela loja e, quando o administrador liga "Também vendo
+      // produtos" nas Configurações, também por clínica, barbearia e oficina.
+      // As regras valem para qualquer painel da empresa (não dependem do
+      // tipo de sistema); quem pode ver/editar cada tela é a matriz de
+      // permissões do app (módulos "sales" e "storeProducts").
+      // O interruptor em si é o campo sellsProducts de companySettings/main,
+      // que só o administrador grava (regra de companySettings acima).
       // ---------------------------------------------------------------
       match /storeProducts/{id} {
         allow read, create, update: if tMember(tid);
@@ -414,6 +429,35 @@ service cloud.firestore {
             || tAdmin(request.resource.data.tenantId));
       allow update: if false;
       allow delete: if isPlatformAdmin();
+    }
+
+    // ---------------------------------------------------------------------
+    // CENTRAL (dono da plataforma)
+    // ---------------------------------------------------------------------
+    // Configuração pública da plataforma (hoje: duração padrão do teste).
+    // Qualquer um lê (o cadastro e a página inicial mostram os dias); só o
+    // dono da plataforma grava, e o valor precisa ser um número de 1 a 90.
+    match /platformConfig/{id} {
+      allow get: if true;
+      allow create, update: if isPlatformAdmin()
+        && request.resource.data.trialDays is int
+        && request.resource.data.trialDays >= 1
+        && request.resource.data.trialDays <= 90;
+      allow delete: if false;
+    }
+
+    // Dados PRIVADOS de cada painel para a Central (contato, observações, valor
+    // da mensalidade), pagamentos registrados e histórico de ações. Ficam fora
+    // do documento do painel de propósito: aquele é de leitura pública.
+    match /platformMeta/{id} {
+      allow read, write: if isPlatformAdmin();
+    }
+    match /platformPayments/{id} {
+      allow read, write: if isPlatformAdmin();
+    }
+    match /platformLog/{id} {
+      allow read, create: if isPlatformAdmin();
+      allow update, delete: if false;
     }
 
     // Quem é dono da plataforma: cada um só consegue ler o PRÓPRIO registro.

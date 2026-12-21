@@ -4,12 +4,15 @@ import { CompanySettings, DocumentSettings } from "../../types";
 import { useAuth } from "../../hooks/useAuth";
 import EmployeesTab from "./EmployeesTab";
 import PanelTab from "./PanelTab";
+import { useProductSales } from "../../hooks/useProductSales";
 
 type Tab = "painel" | "empresa" | "contrato" | "retirada" | "funcionarios";
 
 export default function Settings() {
   const { isAdmin, segment } = useAuth();
   const isLocacao = segment.id === "locacao";
+  const productSales = useProductSales();
+  const [salesError, setSalesError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("empresa");
   // Dentro da aba "Contrato", qual dos dois modelos está sendo editado.
   const [contractType, setContractType] = useState<"locacao" | "venda">("locacao");
@@ -127,6 +130,45 @@ export default function Settings() {
             <button className="btn-primary">Salvar dados da empresa</button>
           </div>
         </form>
+      )}
+
+      {tab === "empresa" && productSales.optional && (
+        <section className="card p-5 space-y-3" aria-labelledby="product-sales-title">
+          <div>
+            <h2 id="product-sales-title" className="font-display text-lg text-mist-100">Venda de produtos</h2>
+            <p className="text-sm text-mist-500">
+              {segment.id === "clinica"
+                ? "Para clínicas que, além dos procedimentos, vendem produtos (cremes, suplementos, kits...)."
+                : segment.id === "barbearia"
+                ? "Para quem, além dos serviços, vende produtos (pomadas, shampoos, acessórios...)."
+                : "Para quem, além dos serviços e peças, vende produtos no balcão (óleo, aditivos, acessórios...)."}
+            </p>
+          </div>
+          <label className="flex cursor-pointer items-start gap-3 !normal-case !tracking-normal !text-sm !font-medium">
+            <input
+              type="checkbox"
+              className="!mt-0.5 !w-auto"
+              checked={productSales.enabled}
+              disabled={!productSales.ready}
+              onChange={async (e) => {
+                setSalesError(null);
+                try {
+                  await SettingsService.setSellsProducts(e.target.checked);
+                  flashSaved();
+                } catch {
+                  setSalesError("Não foi possível salvar agora. Tente de novo.");
+                }
+              }}
+            />
+            <span>
+              Também vendo produtos
+              <span className="block text-xs font-normal text-mist-500">
+                Liga as telas <b>Produtos</b> (cadastro, estoque, código de barras e etiquetas) e <b>Vendas</b> (venda rápida no balcão, com bipador ou câmera). O faturamento passa a somar as vendas. Desligar só esconde as telas — nada é apagado.
+              </span>
+            </span>
+          </label>
+          {salesError && <div role="alert" className="rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-danger">{salesError}</div>}
+        </section>
       )}
 
       {tab === "contrato" && (

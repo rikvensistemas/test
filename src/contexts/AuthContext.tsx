@@ -3,7 +3,16 @@ import { User as FirebaseUser } from "firebase/auth";
 import { AuthService, SUPPORT_KEY } from "../services/AuthService";
 import { EmployeeService, emptyPermissions } from "../services/EmployeeService";
 import { AppUser } from "../types";
-import { BLOCK_EXPIRED_TRIAL, TRIAL_ENDED_MESSAGE, TenantMeta, isTrialExpired, setCurrentTenant } from "../firebase/tenant";
+import {
+  BLOCK_EXPIRED_SUBSCRIPTION,
+  BLOCK_EXPIRED_TRIAL,
+  SUBSCRIPTION_ENDED_MESSAGE,
+  TRIAL_ENDED_MESSAGE,
+  TenantMeta,
+  isSubscriptionExpired,
+  isTrialExpired,
+  setCurrentTenant,
+} from "../firebase/tenant";
 import { applyAccent } from "../utils/accent";
 
 interface AuthContextValue {
@@ -69,6 +78,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // Teste grátis encerrado: derruba a sessão e avisa na tela de login.
       try {
         sessionStorage.setItem("ds_login_notice", TRIAL_ENDED_MESSAGE);
+      } catch {
+        /* sem armazenamento: só desconecta */
+      }
+      await AuthService.logout();
+      setProfile(null);
+      applyTenant(null);
+      return;
+    }
+    if (BLOCK_EXPIRED_SUBSCRIPTION && isSubscriptionExpired(meta)) {
+      // Assinatura vencida (depois da carência): mesmo tratamento do teste encerrado.
+      try {
+        sessionStorage.setItem("ds_login_notice", SUBSCRIPTION_ENDED_MESSAGE);
       } catch {
         /* sem armazenamento: só desconecta */
       }

@@ -322,6 +322,12 @@ export interface CompanySettings {
   address: string;
   phone: string;
   email: string;
+  /**
+   * "Também vendo produtos": clínicas, barbearias/salões e oficinas que vendem
+   * produtos no balcão (além dos serviços) ligam isto e ganham as telas de
+   * Produtos (estoque, código de barras) e Vendas. A loja sempre tem as duas.
+   */
+  sellsProducts?: boolean;
 }
 
 export interface DocumentSettings {

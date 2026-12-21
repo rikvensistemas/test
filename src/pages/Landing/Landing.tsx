@@ -9,7 +9,7 @@ import { NICHES, NicheId, getNiche } from "../../utils/niches";
 import { SEGMENTS, SegmentId, countWord, getSegment, segmentsSentence } from "../../utils/segments";
 import { SegmentArt } from "../../components/SegmentArt";
 import { JourneyBoard } from "./JourneyBoard";
-import { TRIAL_DAYS } from "../../services/TenantService";
+import { useTrialDays } from "../../hooks/useTrialDays";
 import { CONTENT, COMMON_FAQ, Journey } from "./landingContent";
 
 /* ==========================================================================
@@ -39,6 +39,7 @@ function cardSpan(i: number, n: number): string {
 /* ------------------------------------------------------------------ */
 
 export default function Landing() {
+  const trialDays = useTrialDays();
   const navigate = useNavigate();
   const { isAuthenticated } = useAuth();
   const [segmentId, setSegmentId] = useState<SegmentId>("locacao");
@@ -185,7 +186,7 @@ export default function Landing() {
             </div>
 
             <p className="mt-6 text-sm text-mist-500">
-              {TRIAL_DAYS} dias grátis, sem cartão. Seu painel fica pronto em poucos minutos e você já entra como administrador.
+              {trialDays} dias grátis, sem cartão. Seu painel fica pronto em poucos minutos e você já entra como administrador.
             </p>
           </div>
         </section>
@@ -457,7 +458,7 @@ export default function Landing() {
                 Começar teste grátis
                 <Icon name="arrowRight" size={18} />
               </button>
-              <span className="text-sm text-white/55">{TRIAL_DAYS} dias sem pagar e sem cartão.</span>
+              <span className="text-sm text-white/55">{trialDays} dias sem pagar e sem cartão.</span>
             </div>
           </div>
         </section>

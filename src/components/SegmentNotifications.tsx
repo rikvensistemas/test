@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
+import { useProductSales } from "../hooks/useProductSales";
 import { useSegmentPayments } from "../hooks/useSegmentPayments";
 import { PartService } from "../services/PartService";
 import { StoreProductService } from "../services/StoreProductService";
@@ -23,6 +24,7 @@ const TONE = { warn: "text-warn", danger: "text-danger", steel: "text-steel" } a
 export function SegmentNotifications() {
   const navigate = useNavigate();
   const { segment } = useAuth();
+  const extraProducts = useProductSales().enabled && segment.id !== "loja";
   const { appointments, orders, sales } = useSegmentPayments(segment.id);
   const [parts, setParts] = useState<Part[]>([]);
   const [storeProducts, setStoreProducts] = useState<StoreProduct[]>([]);
@@ -33,6 +35,9 @@ export function SegmentNotifications() {
     if (segment.id === "oficina") return PartService.subscribeAll(setParts);
     if (segment.id === "loja") return StoreProductService.subscribeAll(setStoreProducts);
   }, [segment.id]);
+  useEffect(() => {
+    if (extraProducts) return StoreProductService.subscribeAll(setStoreProducts);
+  }, [extraProducts]);
 
   useEffect(() => {
     function onClickOutside(e: MouseEvent) {
@@ -66,8 +71,16 @@ export function SegmentNotifications() {
       });
       parts.filter(PartService.isLow).forEach((p) => list.push({ id: `s-${p.id}`, text: `Estoque baixo — ${p.name} (${p.quantity})`, tone: "warn", to: "/pecas?baixo=1" }));
     }
+    if (extraProducts) {
+      sales.forEach((s) => {
+        if (s.status !== "cancelada" && s.openValue > 0.009) list.push({ id: `f-${s.id}`, text: `A receber (produtos) — ${s.clientName} (${brl(s.openValue)}) · ${s.number}`, tone: "warn", to: `/vendas?buscar=${encodeURIComponent(s.number)}` });
+      });
+      storeProducts
+        .filter((p) => p.active !== false && StoreProductService.isLow(p))
+        .forEach((p) => list.push({ id: `e-${p.id}`, text: `${p.quantity <= 0 ? "Sem estoque" : "Estoque baixo"} — ${p.name} (${p.quantity})`, tone: p.quantity <= 0 ? "danger" : "warn", to: "/produtos?baixo=1" }));
+    }
     return list;
-  }, [segment.id, appointments, orders, sales, parts, storeProducts]);
+  }, [segment.id, extraProducts, appointments, orders, sales, parts, storeProducts]);
 
   return (
     <div ref={boxRef} className="relative">

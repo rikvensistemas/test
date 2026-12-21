@@ -2,6 +2,9 @@ import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Modal } from "../../components/Modal";
 import { Field, Notice, Pill } from "../../components/ui";
+import { ScanSearchField, beep } from "../../components/BarcodeScanner";
+import { useBarcodeWedge } from "../../hooks/useBarcodeWedge";
+import { findByCode, normalizeCode } from "../../utils/barcode";
 import { useAuth } from "../../hooks/useAuth";
 import { openPrintWindow } from "../../services/DocumentService";
 import { buildServiceOrderHtml } from "../../services/ServiceOrderDocument";
@@ -62,6 +65,8 @@ export function ServiceOrderForm({ order, initial, clients, vehicles, staff, ser
   const [internalNotes, setInternalNotes] = useState(order?.internalNotes || "");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [partCode, setPartCode] = useState("");
+  const [partMsg, setPartMsg] = useState<{ tone: "success" | "danger"; text: string } | null>(null);
 
   // Pagamento (só depois de a OS existir)
   const [payAmount, setPayAmount] = useState(0);
@@ -98,6 +103,27 @@ export function ServiceOrderForm({ order, initial, clients, vehicles, staff, ser
       if (p) setItems([...items, { kind, refId: p.id, name: p.name, quantity: 1, unitValue: p.saleValue }]);
     }
   }
+  /** Bipou (ou leu com a câmera) o código de uma peça: entra na OS; bipar de novo soma mais uma. */
+  function addPartByCode(raw: string) {
+    const code = normalizeCode(raw);
+    if (!code) return;
+    const hit = findByCode(parts, code, (p) => [p.code]);
+    setPartCode("");
+    if (!hit) {
+      beep(false);
+      setPartMsg({ tone: "danger", text: `Código ${code} não está cadastrado em Peças.` });
+      return;
+    }
+    beep(true);
+    setItems((prev) => {
+      const i = prev.findIndex((x) => x.kind === "peca" && x.refId === hit.id);
+      if (i >= 0) return prev.map((x, k) => (k === i ? { ...x, quantity: (Number(x.quantity) || 0) + 1 } : x));
+      return [...prev, { kind: "peca", refId: hit.id, name: hit.name, quantity: 1, unitValue: hit.saleValue }];
+    });
+    setPartMsg({ tone: "success", text: `${hit.name} adicionada.` });
+  }
+  // Bipador com o cursor fora dos campos.
+  useBarcodeWedge(addPartByCode, !readOnly && !locked);
   const addBlank = (kind: "servico" | "peca") => setItems([...items, { kind, name: "", quantity: 1, unitValue: 0 }]);
   const updateItem = (idx: number, patch: Partial<ServiceOrderItem>) => setItems(items.map((it, i) => (i === idx ? { ...it, ...patch } : it)));
   const removeItem = (idx: number) => setItems(items.filter((_, i) => i !== idx));
@@ -165,7 +191,8 @@ export function ServiceOrderForm({ order, initial, clients, vehicles, staff, ser
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <h3 className="font-display text-lg text-mist-100">{isPart ? "Peças" : "Serviços (mão de obra)"}</h3>
           {!readOnly && !locked && (
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {isPart && <ScanSearchField value={partCode} onChange={(v) => { setPartCode(v); setPartMsg(null); }} onSubmitCode={addPartByCode} placeholder="Bipar código da peça..." className="w-52" />}
               <select className="!w-auto !py-1.5 text-xs" value="" onChange={(e) => addFromCatalog(kind, e.target.value)} aria-label={isPart ? "Adicionar peça do estoque" : "Adicionar serviço do catálogo"}>
                 <option value="">{isPart ? "+ Peça do estoque" : "+ Serviço cadastrado"}</option>
                 {isPart
@@ -176,6 +203,7 @@ export function ServiceOrderForm({ order, initial, clients, vehicles, staff, ser
             </div>
           )}
         </div>
+        {isPart && partMsg && <div className="mb-2"><Notice tone={partMsg.tone}>{partMsg.text}</Notice></div>}
         {rows.length === 0 ? (
           <p className="rounded-xl border border-dashed border-ink-600 px-3 py-3 text-sm text-mist-500">{isPart ? "Nenhuma peça nesta OS." : "Nenhum serviço nesta OS."}</p>
         ) : (

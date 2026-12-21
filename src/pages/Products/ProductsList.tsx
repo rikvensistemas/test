@@ -12,6 +12,9 @@ import { ImageUpload } from "../../components/ImageUpload";
 import { ZoomableImage } from "../../components/ImageLightbox";
 import { ProductStatusBadge } from "../../components/StatusBadge";
 import { useAuth } from "../../hooks/useAuth";
+import { BarcodeField, ScanSearchField, beep } from "../../components/BarcodeScanner";
+import { useBarcodeWedge } from "../../hooks/useBarcodeWedge";
+import { findByCode, generateEan13, sameCode } from "../../utils/barcode";
 import { exportTableExcel, importExcelFile, ExportColumn } from "../../services/ExportService";
 import { formatName, normalizeName } from "../../utils/text";
 
@@ -120,6 +123,14 @@ export default function ProductsList() {
   useEffect(() => OrderService.subscribeAll(setOrders), []);
 
   const filtered = useMemo(() => ProductService.search(products, term), [products, term]);
+
+  /** Bipador ou câmera: mostra só o produto cujo código (barras, interno ou QR) bate. */
+  function onScanCode(code: string) {
+    const hit = findByCode(products, code, (p) => [p.barcode, p.internalCode, p.qrCode]);
+    beep(Boolean(hit));
+    setTerm(hit ? hit.internalCode : code);
+  }
+  useBarcodeWedge(onScanCode, !modalOpen);
   const liveMoveProduct = useMemo(
     () => (moveProduct ? products.find((p) => p.id === moveProduct.id) || moveProduct : null),
     [products, moveProduct]
@@ -494,11 +505,12 @@ export default function ProductsList() {
         </div>
       )}
 
-      <input
+      <ScanSearchField
         className="max-w-lg"
-        placeholder="Buscar por nome, código, marca, cor, categoria, status..."
+        placeholder="Buscar por nome, código, marca... ou ler código de barras"
         value={term}
-        onChange={(e) => setTerm(e.target.value)}
+        onChange={setTerm}
+        onSubmitCode={onScanCode}
       />
 
       <div className="card overflow-x-auto">
@@ -671,7 +683,7 @@ export default function ProductsList() {
 
           <div>
             <label>Código de barras</label>
-            <input value={form.barcode} onChange={(e) => update("barcode", e.target.value)} />
+            <BarcodeField value={form.barcode || ""} onChange={(v) => update("barcode", v)} onGenerate={() => update("barcode", generateEan13((c) => products.some((p) => sameCode(p.barcode, c))))} />
           </div>
           <div>
             <label>QR Code</label>

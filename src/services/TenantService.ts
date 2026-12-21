@@ -7,9 +7,13 @@ import { NicheId, getNiche } from "../utils/niches";
 import { DEFAULT_SEGMENT_ID, SegmentId, getSegment } from "../utils/segments";
 import { AuthService, loginLookupKey } from "./AuthService";
 import { emptyPermissions } from "./EmployeeService";
+import { DEFAULT_TRIAL_DAYS, PlatformConfigService } from "./PlatformConfigService";
 
-/** Duração do teste grátis, em dias. */
-export const TRIAL_DAYS = 14;
+/**
+ * Duração PADRÃO do teste grátis, em dias. O valor real é definido na Central
+ * (Ajustes) e lido de platformConfig/main; este só vale enquanto nada foi definido.
+ */
+export const TRIAL_DAYS = DEFAULT_TRIAL_DAYS;
 
 export interface NewPanelInput {
   /** Sistema escolhido (locação, clínica ou oficina). Sem valor = locação. */
@@ -61,6 +65,7 @@ export const TenantService = {
     if (!input.panelName.trim()) throw new Error("Informe o nome da empresa.");
     if (!(await this.isCodeAvailable(code))) throw new Error("Esse código de empresa já está em uso. Escolha outro.");
 
+    const trialDays = await PlatformConfigService.getTrialDays();
     const segment = getSegment(input.segment || DEFAULT_SEGMENT_ID);
     // Nicho só faz sentido na locação; clínica e oficina começam "em branco".
     const niche = getNiche(segment.id === "locacao" ? input.niche : "outros");
@@ -80,7 +85,7 @@ export const TenantService = {
     const uid = credential.user.uid;
 
     try {
-      const trialEndsAt = Timestamp.fromMillis(Date.now() + TRIAL_DAYS * 24 * 60 * 60 * 1000);
+      const trialEndsAt = Timestamp.fromMillis(Date.now() + trialDays * 24 * 60 * 60 * 1000);
       const batch = writeBatch(secDb);
       batch.set(doc(secDb, "tenants", code), {
         panelName: input.panelName.trim(),

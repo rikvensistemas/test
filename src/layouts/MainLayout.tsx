@@ -12,6 +12,7 @@ import { ThemeToggle } from "../components/ThemeToggle";
 import { useTheme } from "../contexts/ThemeContext";
 import { TrialBanner } from "../components/TrialBanner";
 import { useAuth } from "../hooks/useAuth";
+import { useProductSales } from "../hooks/useProductSales";
 import { AuthService } from "../services/AuthService";
 import { ModuleKey, ROLE_LABELS } from "../types";
 import { SegmentId } from "../utils/segments";
@@ -27,6 +28,8 @@ interface NavItem {
   feature?: "measures";
   /** Em quais sistemas o item existe. Sem isso, aparece em todos. */
   segments?: SegmentId[];
+  /** Só aparece quando o painel vende produtos (loja sempre; clínica, barbearia e oficina se ligarem nas Configurações). */
+  productSales?: boolean;
 }
 
 const LOC: SegmentId[] = ["locacao"];
@@ -62,6 +65,10 @@ const NAV_ITEMS: NavItem[] = [
   { to: "/servicos", label: "Serviços", icon: "tag", group: "Cadastros", moduleKey: "catalog", segments: OFI },
   { to: "/mecanicos", label: "Mecânicos", icon: "wrench", group: "Cadastros", moduleKey: "staff", segments: OFI },
 
+  // Venda de produtos nos demais sistemas (liga em Configurações → Empresa → "Também vendo produtos")
+  { to: "/vendas", label: "Vendas de produtos", icon: "cart", group: "Produtos", moduleKey: "sales", segments: [...CLI, ...OFI, ...BAR], productSales: true },
+  { to: "/produtos", label: "Produtos", icon: "package", group: "Produtos", moduleKey: "storeProducts", segments: [...CLI, ...OFI, ...BAR], productSales: true },
+
   // Dinheiro
   { to: "/financeiro", label: "Financeiro", icon: "coins", group: "Dinheiro", moduleKey: "financial" },
   { to: "/caixa", label: "Caixa", icon: "cash", group: "Dinheiro", moduleKey: "cashFlow", segments: LOC },
@@ -86,16 +93,9 @@ export function MainLayout() {
   const { user, can, isAdmin, tenant, niche, segment } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  // O menu recolhido é lembrado entre as visitas (e nunca quebra se o navegador bloquear o armazenamento).
-  const [collapsed, setCollapsed] = useState(() => {
-    try {
-      return localStorage.getItem("rikven-menu-collapsed") === "1";
-    } catch {
-      return false;
-    }
-  });
   const [mobileOpen, setMobileOpen] = useState(false);
   const { applyCompanyDefault } = useTheme();
+  const productSales = useProductSales();
 
   // Tema padrão escolhido pelo administrador da empresa (quem já escolheu o seu, mantém).
   useEffect(() => {
@@ -110,6 +110,7 @@ export function MainLayout() {
   const visibleNavItems = NAV_ITEMS.filter((item) => {
     if (item.segments && !item.segments.includes(segment.id)) return false;
     if (item.feature && !niche.features[item.feature]) return false;
+    if (item.productSales && !productSales.enabled) return false;
     if (item.adminOnly) return isAdmin;
     if (item.moduleKey) return can(item.moduleKey, "view");
     return true;
@@ -129,14 +130,6 @@ export function MainLayout() {
   }
 
   const initial = (user?.name || "?").trim().charAt(0).toUpperCase();
-
-  useEffect(() => {
-    try {
-      localStorage.setItem("rikven-menu-collapsed", collapsed ? "1" : "0");
-    } catch {
-      /* sem armazenamento: só não lembra */
-    }
-  }, [collapsed]);
 
   // Gaveta do celular: Esc fecha e a página de trás não rola enquanto ela está aberta.
   useEffect(() => {
@@ -168,11 +161,11 @@ export function MainLayout() {
   }, [segment.id]);
 
   return (
-    <div className="relative min-h-screen">
+    <div className="relative min-h-screen" style={{ overflowX: "clip" }}>
       {/* Fundo escurecido atrás do menu, só quando ele está aberto como gaveta */}
       {mobileOpen && (
         <div
-          className="fixed inset-0 bg-black/60 backdrop-blur-[2px] z-30 lg:hidden"
+          className="fixed inset-0 bg-black/60 backdrop-blur-[2px] z-30 lg:hidden touch-none"
           onClick={() => setMobileOpen(false)}
           aria-hidden="true"
         />
@@ -185,10 +178,11 @@ export function MainLayout() {
       <aside
         className={`
           side fixed inset-y-0 left-0 z-40 flex flex-col
-          ${collapsed ? "lg:w-[76px]" : "lg:w-64"} w-64
-          ${mobileOpen ? "translate-x-0" : "-translate-x-full"} lg:translate-x-0
+          w-64 lg:w-64
+          ${mobileOpen ? "translate-x-0 visible" : "-translate-x-full invisible"} lg:translate-x-0 lg:visible
+          touch-pan-y overscroll-contain
           border-r border-ink-600
-          transition-transform lg:transition-[width] duration-200
+          transition-[transform,visibility] duration-200
         `}
       >
         {/* Faixa escura de marca: o logotipo é prata sobre preto, então o topo
@@ -203,26 +197,21 @@ export function MainLayout() {
                   {(tenant.panelName || "?").trim().charAt(0).toUpperCase()}
                 </span>
               )}
-              <span className={`truncate text-sm font-bold text-white ${collapsed ? "lg:hidden" : ""}`} title={tenant.panelName}>
+              <span className={`truncate text-sm font-bold text-white`} title={tenant.panelName}>
                 {tenant.panelName}
               </span>
             </div>
           ) : (
-            <BrandLockup markHeight={26} wordmarkWidth={124} wordmarkClassName={collapsed ? "lg:hidden" : ""} />
+            <BrandLockup markHeight={26} wordmarkWidth={124}  />
           )}
         </div>
 
         <nav className="flex-1 py-3 px-2 overflow-y-auto overscroll-contain" aria-label="Menu principal">
           {groups.map((g, gi) => (
             <div key={g.name} className={gi > 0 ? "mt-4" : ""}>
-              <p
-                className={`px-3 pb-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-mist-700 ${
-                  collapsed ? "lg:hidden" : ""
-                }`}
-              >
+              <p className="px-3 pb-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-mist-700">
                 {g.name}
               </p>
-              {collapsed && gi > 0 && <div className="hidden lg:block mx-3 mb-2 h-px bg-ink-600" />}
               <div className="space-y-0.5">
                 {g.items.map((item) => (
                   <NavLink
@@ -230,13 +219,13 @@ export function MainLayout() {
                     to={item.to}
                     end={item.to === "/"}
                     onClick={() => setMobileOpen(false)}
-                    title={collapsed ? item.label : undefined}
+                    
                     className={({ isActive }) => `nav-link ${isActive ? "nav-link-active" : ""}`}
                   >
                     <span className="icon-chip">
                       <Icon name={item.icon} size={17} />
                     </span>
-                    <span className={`truncate ${collapsed ? "lg:hidden" : ""}`}>{item.label}</span>
+                    <span className={`truncate`}>{item.label}</span>
                   </NavLink>
                 ))}
               </div>
@@ -245,27 +234,18 @@ export function MainLayout() {
         </nav>
 
         {/* Cartão do sistema, com as figuras do tema */}
-        <div className={`relative mx-3 mb-3 overflow-hidden rounded-xl border border-steel/25 bg-steel/10 px-3 py-3 ${collapsed ? "lg:hidden" : ""}`}>
+        <div className={`relative mx-3 mb-3 overflow-hidden rounded-xl border border-steel/25 bg-steel/10 px-3 py-3`}>
           <SegmentArtCluster segment={segment.id} className="absolute -right-1 bottom-0" />
           <p className="relative text-[10px] font-bold uppercase tracking-[0.14em] text-steel">Sistema</p>
           <p className="relative text-sm font-bold text-mist-100">{segment.shortLabel}</p>
         </div>
 
         <div className="p-3 border-t border-ink-600 shrink-0">
-          <button
-            onClick={() => setCollapsed((c) => !c)}
-            className="btn-ghost w-full !justify-start text-xs mb-3 hidden lg:flex"
-            aria-label={collapsed ? "Expandir menu" : "Recolher menu"}
-            aria-expanded={!collapsed}
-          >
-            <Icon name={collapsed ? "chevronsRight" : "chevronsLeft"} size={16} />
-            <span className={collapsed ? "hidden" : ""}>Recolher menu</span>
-          </button>
-          <div className={`flex items-center gap-3 ${collapsed ? "lg:flex-col" : ""}`}>
+          <div className={`flex items-center gap-3 `}>
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-steel/15 text-sm font-bold text-steel ring-1 ring-steel/30">
               {initial}
             </span>
-            <div className={`min-w-0 flex-1 ${collapsed ? "lg:hidden" : ""}`}>
+            <div className={`min-w-0 flex-1`}>
               <p className="text-sm font-semibold text-mist-100 truncate">{user?.name}</p>
               <p className="text-xs text-mist-500 truncate">{user?.role ? ROLE_LABELS[user.role] || user.role : ""}</p>
             </div>
@@ -283,13 +263,12 @@ export function MainLayout() {
 
       {/* Deixa espaço pro menu fixo em telas grandes; no celular o menu fica
           fora da tela, então não precisa de margem nenhuma aqui. */}
-      <div className={`min-h-screen flex flex-col ${collapsed ? "lg:pl-[76px]" : "lg:pl-64"} transition-[padding] duration-200`}>
+      <div className={`min-h-screen flex flex-col lg:pl-64`}>
         <div className="sticky top-0 z-20 shrink-0">
         <header className="h-16 border-b border-ink-600 bg-ink-800/80 backdrop-blur-xl flex items-center px-3 md:px-6 gap-2 md:gap-4">
           <button
             className="lg:hidden btn-ghost !px-2.5 !py-2 shrink-0"
             onClick={() => {
-              setCollapsed(false);
               setMobileOpen(true);
             }}
             aria-label="Abrir menu"

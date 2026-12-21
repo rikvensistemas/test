@@ -35,20 +35,31 @@ export function useSegmentPayments(segment: SegmentId) {
     if (segment === "barbearia") return BookingsService.subscribeAll(setBookings);
   }, [segment]);
 
+  // Clínica, barbearia e oficina que vendem produtos: as vendas do balcão também entram no faturamento.
+  useEffect(() => {
+    if (segment === "clinica" || segment === "oficina" || segment === "barbearia") return SaleService.subscribeAll(setSales);
+  }, [segment]);
+
   const payments = useMemo<ReceivedPayment[]>(() => {
+    const productPayments: ReceivedPayment[] =
+      segment === "loja"
+        ? []
+        : sales
+            .filter((s) => s.status !== "cancelada")
+            .flatMap((s) => (s.payments || []).map((p) => ({ ...p, who: s.clientName, what: `Produtos · ${s.number}`, staffName: s.sellerName, refId: s.id })));
     if (segment === "clinica") {
-      return appointments
+      return [...productPayments, ...appointments
         .filter((a) => a.status !== "cancelado")
         .flatMap((a) =>
           (a.payments || []).map((p) => ({ ...p, who: a.patientName, what: a.serviceName, staffName: a.staffName, refId: a.id }))
-        );
+        )];
     }
     if (segment === "oficina") {
-      return orders
+      return [...productPayments, ...orders
         .filter((o) => o.status !== "cancelado")
         .flatMap((o) =>
           (o.payments || []).map((p) => ({ ...p, who: o.clientName, what: `${o.number} · ${o.vehiclePlate}`, staffName: o.staffName, refId: o.id }))
-        );
+        )];
     }
     if (segment === "loja") {
       return sales
@@ -56,9 +67,9 @@ export function useSegmentPayments(segment: SegmentId) {
         .flatMap((s) => (s.payments || []).map((p) => ({ ...p, who: s.clientName, what: s.number, staffName: s.sellerName, refId: s.id })));
     }
     if (segment === "barbearia") {
-      return bookings
+      return [...productPayments, ...bookings
         .filter((b) => b.status !== "cancelado")
-        .flatMap((b) => (b.payments || []).map((p) => ({ ...p, who: b.clientName, what: b.serviceName, staffName: b.staffName, refId: b.id })));
+        .flatMap((b) => (b.payments || []).map((p) => ({ ...p, who: b.clientName, what: b.serviceName, staffName: b.staffName, refId: b.id })))];
     }
     return [];
   }, [segment, appointments, orders, sales, bookings]);

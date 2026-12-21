@@ -11,6 +11,7 @@ import Landing from "./pages/Landing/Landing";
 import Signup from "./pages/Signup/Signup";
 import { SUPPORT_KEY } from "./services/AuthService";
 import { SegmentId } from "./utils/segments";
+import { useProductSales } from "./hooks/useProductSales";
 
 const Dashboard = lazyPage(() => import("./pages/Dashboard/Dashboard"));
 const ClientsList = lazyPage(() => import("./pages/Clients/ClientsList"));
@@ -79,6 +80,16 @@ function lazyPage<T extends React.ComponentType<any>>(factory: () => Promise<{ d
 function Only({ segments, children }: { segments: SegmentId[]; children: React.ReactNode }) {
   const { segment } = useAuth();
   return segments.includes(segment.id) ? <>{children}</> : <Navigate to="/" replace />;
+}
+
+/**
+ * Telas de venda de produtos (Vendas e Produtos): a loja sempre tem; clínica,
+ * barbearia e oficina só quando ligam "Também vendo produtos" nas Configurações.
+ */
+function OnlyProductSales({ children }: { children: React.ReactNode }) {
+  const { enabled, ready } = useProductSales();
+  if (!ready) return <PageLoader />;
+  return enabled ? <>{children}</> : <Navigate to="/" replace />;
 }
 
 /** Tela inicial do painel: cada sistema tem o seu dashboard. */
@@ -209,9 +220,9 @@ export default function App() {
             <Route path="profissionais" element={<Only segments={["clinica"]}><ProtectedRoute requiredModule="staff"><StaffPage /></ProtectedRoute></Only>} />
             <Route path="procedimentos" element={<Only segments={["clinica"]}><ProtectedRoute requiredModule="catalog"><CatalogPage /></ProtectedRoute></Only>} />
 
-            {/* ---- Loja ---- */}
-            <Route path="vendas" element={<Only segments={["loja"]}><ProtectedRoute requiredModule="sales"><SalesPage /></ProtectedRoute></Only>} />
-            <Route path="produtos" element={<Only segments={["loja"]}><ProtectedRoute requiredModule="storeProducts"><StoreProductsPage /></ProtectedRoute></Only>} />
+            {/* ---- Venda de produtos: loja (sempre) e clínica / barbearia / oficina (opcional) ---- */}
+            <Route path="vendas" element={<Only segments={["loja", "clinica", "barbearia", "oficina"]}><OnlyProductSales><ProtectedRoute requiredModule="sales"><SalesPage /></ProtectedRoute></OnlyProductSales></Only>} />
+            <Route path="produtos" element={<Only segments={["loja", "clinica", "barbearia", "oficina"]}><OnlyProductSales><ProtectedRoute requiredModule="storeProducts"><StoreProductsPage /></ProtectedRoute></OnlyProductSales></Only>} />
 
             {/* ---- Oficina ---- */}
             <Route path="veiculos" element={<Only segments={["oficina"]}><ProtectedRoute requiredModule="vehicles"><VehiclesList /></ProtectedRoute></Only>} />

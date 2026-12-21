@@ -42,6 +42,23 @@ export const BLOCK_EXPIRED_TRIAL = true;
 export const TRIAL_ENDED_MESSAGE =
   "O período de teste deste painel terminou. Seus dados continuam guardados — fale com a RIKVEN para ativar o painel.";
 
+/**
+ * REGRA DA ASSINATURA: painel "assinante" COM data de validade (campo paidUntil,
+ * definido na Central) é bloqueado quando a validade passa, depois de alguns
+ * dias de carência. Painel assinante SEM data de validade nunca vence — é o
+ * comportamento de antes, então nenhum assinante atual é afetado.
+ */
+export const BLOCK_EXPIRED_SUBSCRIPTION = true;
+export const SUBSCRIPTION_GRACE_DAYS = 3;
+export const SUBSCRIPTION_ENDED_MESSAGE =
+  "A assinatura deste painel venceu. Seus dados continuam guardados — fale com a RIKVEN para renovar.";
+
+/** Assinatura vencida (já descontada a carência)? */
+export function isSubscriptionExpired(meta: { legacy?: boolean; plan?: string; paidUntil?: Date | null }): boolean {
+  if (meta.legacy || meta.plan !== "active" || !meta.paidUntil) return false;
+  return meta.paidUntil.getTime() + SUBSCRIPTION_GRACE_DAYS * 86_400_000 <= Date.now();
+}
+
 /** Teste vencido? (painel original e painéis assinantes nunca vencem.) */
 export function isTrialExpired(meta: { legacy?: boolean; plan?: string; trialEndsAt?: Date | null }): boolean {
   return !meta.legacy && meta.plan === "trial" && !!meta.trialEndsAt && meta.trialEndsAt.getTime() <= Date.now();
@@ -63,6 +80,8 @@ export interface TenantMeta {
   themeDefault?: "light" | "dark" | "auto";
   plan: "legacy" | "trial" | "active";
   trialEndsAt?: Date | null;
+  /** Até quando a assinatura está paga (vazio = sem vencimento). */
+  paidUntil?: Date | null;
   legacy: boolean;
   /** Painel desativado pela central: ninguém da empresa consegue entrar. */
   suspended?: boolean;

@@ -6,6 +6,45 @@ locação inclui pedidos, estoque, caixa, relatórios e contratos em PDF. Feito 
 com **Firebase** (Authentication + Firestore) e **Cloudinary** (fotos),
 hospedado no **GitHub Pages**. Funciona 100% no navegador, sem servidor próprio.
 
+## Central de painéis (dono da plataforma)
+
+Acesso em `#/central`, só para contas listadas em `platformAdmins/{uid}`.
+
+- **Painéis**: indicadores, alerta de vencimentos, filtros (situação, sistema, busca), ordenação,
+  seleção em lote (somar/tirar dias, desativar, reativar), exportação para planilha (CSV).
+- **Gerenciar (por painel)**:
+  - *Plano e dias*: somar ou tirar dias do teste (−7, −1, +1, +7, +15, +30 ou qualquer número),
+    definir data exata, encerrar agora; virar assinante (com ou sem validade); renovar a assinatura;
+    registrar pagamento; voltar para teste; desativar; renomear; excluir.
+  - *Contato e notas*: telefone, e-mail, mensalidade e observações (área privada) e mensagens
+    prontas de WhatsApp/e-mail conforme a situação do painel.
+  - *Usuários*: lista de usuários, contagem de uso e envio de e-mail de redefinição de senha.
+  - *Histórico*: tudo o que foi feito no painel e os pagamentos registrados.
+- **Financeiro**: recebido no mês, receita mensal combinada e assinaturas vencendo.
+- **Atividade**: auditoria de tudo o que a Central fez.
+- **Ajustes**: duração padrão do teste para painéis novos (1 a 90 dias) e "alinhar" os testes
+  que já estão rodando à nova duração.
+
+### Regras de acesso por data
+
+- **Teste vencido**: painel bloqueado no próximo acesso (dados preservados).
+- **Assinante sem validade**: nunca vence (comportamento antigo).
+- **Assinante com validade**: bloqueado 3 dias depois de vencer (carência). Ajuste em
+  `SUBSCRIPTION_GRACE_DAYS` (`src/firebase/tenant.ts`).
+
+### Coleções novas no Firestore (só o dono da plataforma acessa, exceto `platformConfig`)
+
+| Coleção | Para quê |
+|---|---|
+| `platformConfig/main` | `trialDays` — duração padrão do teste (leitura pública, para o site mostrar) |
+| `platformMeta/{código}` | contato, observações e mensalidade de cada painel (privado) |
+| `platformPayments/{id}` | pagamentos registrados na Central |
+| `platformLog/{id}` | histórico/auditoria (só criação; não edita nem apaga) |
+
+**Importante:** depois de atualizar o projeto, publique o arquivo `firestore.rules` no Console do
+Firebase. Sem isso o cadastro de painéis novos falha (o limite do teste nas regras mudou de 15 para
+a duração configurada + 1 dia) e a Central não consegue gravar contato, pagamentos nem histórico.
+
 ## Funcionalidades
 
 - **Login** por nome de usuário, com bloqueio temporário após tentativas erradas
@@ -189,3 +228,17 @@ Aba **AGENDAMENTOS COM CLIENTES** (`/agendamentos-clientes`, módulo `bookings`)
 2. Publique o `firestore.rules` no Console do Firebase.
    - Atenção: se publicar as regras **antes** de o admin entrar uma vez com o app novo, ninguém do painel original consegue logar (falta o `loginLookup`). Por isso: regras só depois do passo 1 — e o passo 1 precisa das regras novas de `loginLookup` para gravar. Caminho seguro: (a) publicar primeiro **apenas o bloco `loginLookup`** novo mantendo `/users` com `allow read: if true` temporariamente, (b) admin entra uma vez, (c) publicar o arquivo completo.
 3. Teste: login no painel original, login em um tenant, criar funcionário nos dois, backup e exclusão de painel de teste na Central.
+
+## Venda de produtos e código de barras
+
+**Venda de produtos em todos os sistemas.** A Loja sempre tem *Produtos* e *Vendas*. Clínica, Barbearia/Salão e Oficina
+podem ligar em **Configurações → Empresa → "Também vendo produtos"** (o administrador liga e desliga; desligar só esconde as
+telas). Ligado, o estoque baixa sozinho, as vendas entram no Financeiro (faturamento e "a receber"), na busca do topo, no sino
+de avisos (estoque baixo, fiado) e no backup. Na ficha do paciente há o atalho **Vender produto**.
+
+**Código de barras.** Funciona em Produtos, Vendas, Peças e Ordem de Serviço (oficina), Produtos e Pedidos (locação):
+- *Bipador (USB/Bluetooth)*: nenhuma configuração; vale no campo de busca e com o cursor fora de qualquer campo.
+- *Câmera*: botão com ícone de código de barras. Usa `BarcodeDetector` quando o navegador tem e, senão, o ZXing (carregado sob demanda). Exige https (ou localhost).
+- Bipar um código ainda não cadastrado abre o cadastro já preenchido; o botão **Gerar** cria um EAN-13 interno; **Etiqueta** imprime 50×30 mm (Code 128).
+
+Código: `src/utils/barcode.ts`, `src/components/BarcodeScanner.tsx`, `src/hooks/useBarcodeWedge.ts`, `src/hooks/useProductSales.ts`.

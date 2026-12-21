@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from "react";
-import { EmployeeService, SEGMENT_MODULES, ALL_ACTIONS, emptyPermissions, defaultSellerPermissions } from "../../services/EmployeeService";
+import { EmployeeService, segmentModules, ALL_ACTIONS, emptyPermissions, defaultSellerPermissions } from "../../services/EmployeeService";
 import { AppUser, ModuleKey, PermissionAction, Permissions, UserRole, ROLE_LABELS } from "../../types";
 import { Modal } from "../../components/Modal";
 import { useAuth } from "../../hooks/useAuth";
+import { useProductSales } from "../../hooks/useProductSales";
 
 import { errorMessage } from "../../utils/errors";
 const MODULE_LABELS: Record<ModuleKey, string> = {
@@ -27,8 +28,8 @@ const MODULE_LABELS: Record<ModuleKey, string> = {
   parts: "Peças (estoque)",
   staff: "Profissionais / mecânicos",
   catalog: "Procedimentos / serviços",
-  sales: "Vendas (balcão)",
-  storeProducts: "Produtos da loja",
+  sales: "Vendas de produtos (balcão)",
+  storeProducts: "Produtos (estoque e código de barras)",
   bookings: "AGENDAMENTOS COM CLIENTES",
 };
 
@@ -51,6 +52,7 @@ function PermissionMatrixTable({
 }) {
   // Só aparecem os módulos que existem no sistema do painel (locação, clínica ou oficina).
   const { segment } = useAuth();
+  const { enabled: sellsProducts } = useProductSales();
   return (
     <div className="overflow-x-auto">
       <table className="table-shell">
@@ -65,7 +67,7 @@ function PermissionMatrixTable({
           </tr>
         </thead>
         <tbody>
-          {SEGMENT_MODULES[segment.id].map((mod) => (
+          {segmentModules(segment.id, sellsProducts).map((mod) => (
             <tr key={mod}>
               <td className="text-mist-100">{MODULE_LABELS[mod]}</td>
               {ALL_ACTIONS.map((action) => (

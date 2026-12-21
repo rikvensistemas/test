@@ -3,11 +3,14 @@ import { useSearchParams } from "react-router-dom";
 import { Modal, ConfirmDialog } from "../../components/Modal";
 import { PageHeader } from "../../components/PageHeader";
 import { StatCard } from "../../components/StatCard";
-import { EmptyState, Field, Notice, Pill, SearchField } from "../../components/ui";
+import { EmptyState, Field, Notice, Pill } from "../../components/ui";
+import { BarcodeField, ScanSearchField, beep } from "../../components/BarcodeScanner";
 import { ImageUpload } from "../../components/ImageUpload";
 import { ZoomableImage } from "../../components/ImageLightbox";
 import { DrillDown, DrillDownModal } from "../../components/DrillDownModal";
 import { useAuth } from "../../hooks/useAuth";
+import { useBarcodeWedge } from "../../hooks/useBarcodeWedge";
+import { findByCode, generateEan13, normalizeCode, sameCode } from "../../utils/barcode";
 import { PartService } from "../../services/PartService";
 import { Part } from "../../types";
 import { brl, round2 } from "../../utils/segmentPayments";
@@ -31,6 +34,7 @@ export default function PartsList() {
   const [detail, setDetail] = useState<DrillDown | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [scanMsg, setScanMsg] = useState<{ tone: "success" | "warn" | "danger"; text: string } | null>(null);
 
   useEffect(() => PartService.subscribeAll(setParts), []);
   useEffect(() => {
@@ -45,9 +49,9 @@ export default function PartsList() {
   const stockValue = useMemo(() => round2(parts.reduce((s, p) => s + Math.max(0, p.quantity) * (p.costValue || 0), 0)), [parts]);
   const filtered = useMemo(() => PartService.search(parts, term).filter((p) => !onlyLow || PartService.isLow(p)), [parts, term, onlyLow]);
 
-  function openCreate() {
+  function openCreate(code = "") {
     setEditing(null);
-    setForm(EMPTY);
+    setForm({ ...EMPTY, code });
     setError(null);
     setOpen(true);
   }
@@ -63,7 +67,7 @@ export default function PartsList() {
     setError(null);
     if (!form.name.trim()) return setError("Informe o nome da peça.");
     if (form.costValue < 0 || form.saleValue < 0) return setError("Os valores não podem ser negativos.");
-    if (form.code.trim() && parts.some((p) => p.code.toLowerCase() === form.code.trim().toLowerCase() && p.id !== editing?.id)) return setError("Já existe uma peça com esse código.");
+    if (form.code.trim() && parts.some((p) => sameCode(p.code, form.code) && p.id !== editing?.id)) return setError("Já existe uma peça com esse código.");
     setSaving(true);
     try {
       const data = { ...form, name: form.name.trim(), code: form.code.trim() };
@@ -77,6 +81,27 @@ export default function PartsList() {
     }
   }
 
+  /** Leu um código: peça cadastrada → filtra a lista; código novo → abre o cadastro já com o código. */
+  function onCode(raw: string) {
+    const code = normalizeCode(raw);
+    if (!code) return;
+    const hit = findByCode(parts, code, (p) => [p.code]);
+    if (hit) {
+      beep(true);
+      setTerm(hit.code);
+      setOnlyLow(false);
+      setScanMsg({ tone: "success", text: `${hit.name}: ${hit.quantity} em estoque · ${brl(hit.saleValue)}.` });
+    } else if (can("parts", "create")) {
+      beep(false);
+      setScanMsg({ tone: "warn", text: `Código ${code} ainda não cadastrado. Preencha os dados para cadastrar.` });
+      openCreate(code);
+    } else {
+      beep(false);
+      setScanMsg({ tone: "danger", text: `Código ${code} não está cadastrado.` });
+    }
+  }
+  useBarcodeWedge(onCode, !open && !adjusting);
+
   async function applyAdjust() {
     if (!adjusting || !delta) return;
     await PartService.adjustStock(adjusting.id, delta);
@@ -87,7 +112,7 @@ export default function PartsList() {
   return (
     <div className="space-y-5">
       <PageHeader title="Peças" subtitle="Estoque de peças. A OS baixa sozinha quando o serviço entra em execução." icon="package">
-        {can("parts", "create") && <button className="btn-primary" onClick={openCreate}><span aria-hidden="true">+</span> Nova peça</button>}
+        {can("parts", "create") && <button className="btn-primary" onClick={() => openCreate()}><span aria-hidden="true">+</span> Nova peça</button>}
       </PageHeader>
 
       <div className="grid gap-3 sm:grid-cols-3">
@@ -96,8 +121,10 @@ export default function PartsList() {
         <StatCard label="Valor em estoque (custo)" value={brl(stockValue)} tone="steel" icon="coins" />
       </div>
 
+      {scanMsg && <Notice tone={scanMsg.tone === "danger" ? "danger" : scanMsg.tone === "warn" ? "warn" : "success"}>{scanMsg.text}</Notice>}
+
       <div className="flex flex-wrap items-center gap-3">
-        <SearchField value={term} onChange={setTerm} placeholder="Nome, código, marca ou prateleira..." className="w-full max-w-sm" />
+        <ScanSearchField value={term} onChange={(v) => { setTerm(v); setScanMsg(null); }} onSubmitCode={onCode} placeholder="Nome, código, marca ou ler código de barras..." className="w-full max-w-sm" />
         <label className="flex cursor-pointer items-center gap-2 !mb-0 !normal-case !tracking-normal !text-sm !font-medium">
           <input type="checkbox" className="!w-auto" checked={onlyLow} onChange={(e) => setOnlyLow(e.target.checked)} /> Só estoque baixo
         </label>
@@ -107,7 +134,7 @@ export default function PartsList() {
         {filtered.length === 0 ? (
           <EmptyState icon="package" title={parts.length === 0 ? "Nenhuma peça cadastrada" : "Nenhuma peça encontrada"}
             text={parts.length === 0 ? "Cadastre as peças que a oficina vende para usá-las nas ordens de serviço." : "Tente outro filtro."}
-            action={parts.length === 0 && can("parts", "create") ? <button className="btn-primary" onClick={openCreate}>Cadastrar peça</button> : undefined} />
+            action={parts.length === 0 && can("parts", "create") ? <button className="btn-primary" onClick={() => openCreate()}>Cadastrar peça</button> : undefined} />
         ) : (
           <table className="table-shell">
             <thead><tr><th>Código</th><th>Peça</th><th>Local</th><th>Custo</th><th>Venda</th><th>Estoque</th><th></th></tr></thead>
@@ -139,7 +166,9 @@ export default function PartsList() {
         <form onSubmit={save} className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-3">
             <Field label="Nome *" className="sm:col-span-2"><input required autoFocus value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Filtro de óleo" /></Field>
-            <Field label="Código"><input value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} /></Field>
+            <Field label="Código de barras / código da peça" hint="Bipe, use a câmera ou digite. Sem código? Toque em “Gerar”.">
+              <BarcodeField value={form.code} onChange={(code) => setForm((f) => ({ ...f, code }))} onGenerate={() => setForm((f) => ({ ...f, code: generateEan13((c) => parts.some((p) => sameCode(p.code, c))) }))} />
+            </Field>
             <Field label="Marca"><input value={form.brand} onChange={(e) => setForm({ ...form, brand: e.target.value })} /></Field>
             <Field label="Fornecedor"><input value={form.supplier} onChange={(e) => setForm({ ...form, supplier: e.target.value })} /></Field>
             <Field label="Local (prateleira)"><input value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} /></Field>

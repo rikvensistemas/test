@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Modal, ConfirmDialog } from "../../components/Modal";
 import { EmptyState, Field, Notice, Pill } from "../../components/ui";
 import { useAuth } from "../../hooks/useAuth";
+import { useProductSales } from "../../hooks/useProductSales";
 import { AppointmentService } from "../../services/AppointmentService";
 import { LogService } from "../../services/LogService";
 import { MedicalRecordService } from "../../services/MedicalRecordService";
@@ -29,6 +30,7 @@ const EMPTY_RECORD = {
 export function PatientDetail({ patient, onClose }: { patient: Patient; onClose: () => void }) {
   const navigate = useNavigate();
   const { user, can } = useAuth();
+  const sellsProducts = useProductSales().enabled;
   const [tab, setTab] = useState<Tab>("prontuario");
   const [records, setRecords] = useState<MedicalRecord[]>([]);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
@@ -234,11 +236,18 @@ export function PatientDetail({ patient, onClose }: { patient: Patient; onClose:
           <section aria-label="Consultas">
             <div className="mb-3 flex items-center justify-between gap-3">
               <p className="text-sm text-mist-500">Histórico de agendamentos deste paciente.</p>
-              {can("appointments", "create") && (
-                <button className="btn-primary !py-1.5 text-sm" onClick={() => navigate(`/consultas?novo=1&paciente=${patient.id}`)}>
-                  + Agendar consulta
-                </button>
-              )}
+              <div className="flex flex-wrap gap-2">
+                {sellsProducts && can("sales", "create") && (
+                  <button className="btn-secondary !py-1.5 text-sm" onClick={() => navigate(`/vendas?nova=1&cliente=${patient.id}`)}>
+                    Vender produto
+                  </button>
+                )}
+                {can("appointments", "create") && (
+                  <button className="btn-primary !py-1.5 text-sm" onClick={() => navigate(`/consultas?novo=1&paciente=${patient.id}`)}>
+                    + Agendar consulta
+                  </button>
+                )}
+              </div>
             </div>
             {appointments.length === 0 ? (
               <div className="card">

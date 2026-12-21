@@ -1,12 +1,46 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
-import { BLOCK_EXPIRED_TRIAL } from "../firebase/tenant";
+import { BLOCK_EXPIRED_TRIAL, SUBSCRIPTION_GRACE_DAYS } from "../firebase/tenant";
 
-/** Faixa do teste grátis: mostra quantos dias restam (some no painel original). */
+/**
+ * Faixa de aviso no topo do painel:
+ *  - teste grátis: quantos dias restam (para todos da empresa);
+ *  - assinatura com validade: só para o administrador, nos últimos 7 dias e durante a carência.
+ * Some no painel original e para assinantes sem data de validade.
+ */
 export function TrialBanner() {
   const { tenant, isAdmin } = useAuth();
-  if (!tenant || tenant.legacy || tenant.plan !== "trial" || !tenant.trialEndsAt) return null;
+  if (!tenant || tenant.legacy) return null;
+
+  // ------------------------------------------------------------ assinatura
+  if (tenant.plan === "active") {
+    if (!tenant.paidUntil || !isAdmin) return null;
+    const msLeft = tenant.paidUntil.getTime() - Date.now();
+    const days = Math.ceil(msLeft / 86_400_000);
+    if (days > 7) return null;
+    const late = msLeft <= 0;
+    const tone = late ? "border-danger/40 bg-danger/10 text-danger" : "border-warn/40 bg-warn/10 text-warn";
+    return (
+      <div className={`mb-4 rounded-xl border px-4 py-2.5 text-sm flex flex-wrap items-center gap-x-3 gap-y-1 ${tone}`} role="status">
+        <span className="font-semibold">
+          {late
+            ? "Sua assinatura venceu."
+            : days <= 1
+            ? "Sua assinatura vence amanhã."
+            : `Sua assinatura vence em ${days} dias (${tenant.paidUntil.toLocaleDateString("pt-BR")}).`}
+        </span>
+        <span className="text-mist-500">
+          {late
+            ? `O acesso é encerrado ${SUBSCRIPTION_GRACE_DAYS} dias depois do vencimento. Fale com a RIKVEN para renovar — seus dados continuam guardados.`
+            : "Fale com a RIKVEN para renovar e não perder o acesso."}
+        </span>
+      </div>
+    );
+  }
+
+  // ----------------------------------------------------------------- teste
+  if (tenant.plan !== "trial" || !tenant.trialEndsAt) return null;
 
   const msLeft = tenant.trialEndsAt.getTime() - Date.now();
   const days = Math.ceil(msLeft / 86_400_000);

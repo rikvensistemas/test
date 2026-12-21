@@ -2,6 +2,7 @@ import { increment, serverTimestamp, updateDoc } from "firebase/firestore";
 import { tdoc } from "../firebase/tenant";
 import { Part } from "../types";
 import { searchKey } from "../utils/text";
+import { sameCode } from "../utils/barcode";
 import { makeCrud } from "./crud";
 
 const crud = makeCrud<Part>("parts", "name");
@@ -21,6 +22,6 @@ export const PartService = {
   search(parts: Part[], term: string): Part[] {
     if (!term.trim()) return parts;
     const t = searchKey(term);
-    return parts.filter((p) => [p.name, p.code, p.brand, p.supplier, p.location].filter(Boolean).some((f) => searchKey(f).includes(t)));
+    return parts.filter((p) => sameCode(p.code, term) || [p.name, p.code, p.brand, p.supplier, p.location].filter(Boolean).some((f) => searchKey(f).includes(t)));
   },
 };

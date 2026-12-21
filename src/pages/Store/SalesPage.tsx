@@ -1,18 +1,21 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Modal, ConfirmDialog } from "../../components/Modal";
 import { PageHeader } from "../../components/PageHeader";
 import { EmptyState, Field, Notice, Pill, SearchField } from "../../components/ui";
+import { ScanSearchField, beep } from "../../components/BarcodeScanner";
 import { useAuth } from "../../hooks/useAuth";
-import { ClientService } from "../../services/ClientService";
+import { useBarcodeWedge } from "../../hooks/useBarcodeWedge";
+import { SalePerson, useSalePeople } from "../../hooks/useSalePeople";
 import { openPrintWindow } from "../../services/DocumentService";
 import { SaleService, saleItemsTotal, saleTotals } from "../../services/SaleService";
 import { SettingsService } from "../../services/SettingsService";
 import { StoreProductService } from "../../services/StoreProductService";
-import { Client, CompanySettings, PAYMENT_METHOD_LABELS, Sale, SaleItem, SegmentPayment, SegmentPaymentMethod, StoreProduct } from "../../types";
+import { CompanySettings, PAYMENT_METHOD_LABELS, Sale, SaleItem, SegmentPayment, SegmentPaymentMethod, StoreProduct } from "../../types";
 import { dateBR, todayYMD } from "../../utils/dates";
 import { brl, newPaymentId, round2, SEGMENT_PAYMENT_METHODS, sumPayments } from "../../utils/segmentPayments";
 import { searchKey } from "../../utils/text";
+import { findByCode, normalizeCode } from "../../utils/barcode";
 
 import { errorMessage } from "../../utils/errors";
 const esc = (v: unknown) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -21,7 +24,7 @@ const esc = (v: unknown) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g,
 function receiptHtml(sale: Sale, company: CompanySettings | null) {
   const row = (a: string, b: string, bold = false) => `<tr><td style="padding:2px 0;${bold ? "font-weight:bold;" : ""}">${a}</td><td style="text-align:right;padding:2px 0;${bold ? "font-weight:bold;" : ""}">${b}</td></tr>`;
   return `<div style="font-family:Arial,sans-serif;max-width:340px;margin:0 auto;font-size:13px;color:#111;">
-    <h2 style="margin:0;text-align:center;">${esc(company?.tradeName || "Loja")}</h2>
+    <h2 style="margin:0;text-align:center;">${esc(company?.tradeName || "Recibo de venda")}</h2>
     <p style="margin:2px 0 10px;text-align:center;font-size:11px;color:#555;">${esc(company?.address || "")} ${esc(company?.phone || "")}</p>
     <p style="margin:0;"><b>${esc(sale.number)}</b> · ${dateBR(sale.date)}</p>
     <p style="margin:0 0 8px;">Cliente: ${esc(sale.clientName)}</p>
@@ -40,11 +43,14 @@ function receiptHtml(sale: Sale, company: CompanySettings | null) {
 type Period = "hoje" | "mes" | "todas";
 
 export default function SalesPage() {
-  const { user, can } = useAuth();
+  const { user, can, segment } = useAuth();
+  const isStore = segment.id === "loja";
   const [params, setParams] = useSearchParams();
   const [sales, setSales] = useState<Sale[]>([]);
   const [products, setProducts] = useState<StoreProduct[]>([]);
-  const [clients, setClients] = useState<Client[]>([]);
+  const people = useSalePeople(segment.id);
+  // Vindo de "Vender produto" na ficha do paciente/cliente: a venda já abre com a pessoa escolhida.
+  const [presetPersonId, setPresetPersonId] = useState("");
   const [company, setCompany] = useState<CompanySettings | null>(null);
   const [period, setPeriod] = useState<Period>("hoje");
   const [term, setTerm] = useState("");
@@ -54,11 +60,11 @@ export default function SalesPage() {
 
   useEffect(() => SaleService.subscribeAll(setSales), []);
   useEffect(() => StoreProductService.subscribeAll(setProducts), []);
-  useEffect(() => ClientService.subscribeAll(setClients), []);
   useEffect(() => SettingsService.subscribeCompany(setCompany), []);
 
   useEffect(() => {
     if (params.get("nova") === "1" && can("sales", "create")) setPosOpen(true);
+    setPresetPersonId(params.get("cliente") || "");
     const q = params.get("buscar");
     if (q) {
       setTerm(q);
@@ -83,7 +89,7 @@ export default function SalesPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Vendas" subtitle="Registre vendas no balcão. O estoque baixa sozinho." icon="cart">
+      <PageHeader title={isStore ? "Vendas" : "Vendas de produtos"} subtitle={isStore ? "Registre vendas no balcão. O estoque baixa sozinho." : "Venda produtos no balcão, com bipador ou câmera. O estoque baixa sozinho e o valor entra no faturamento."} icon="cart">
         {can("sales", "create") && <button className="btn-primary" onClick={() => setPosOpen(true)}><span aria-hidden="true">+</span> Nova venda</button>}
       </PageHeader>
 
@@ -135,7 +141,9 @@ export default function SalesPage() {
       {posOpen && (
         <PosModal
           products={products}
-          clients={clients}
+          people={people}
+          personWord={segment.clientWord}
+          initialPersonId={presetPersonId}
           sellerName={user?.name || ""}
           onClose={() => setPosOpen(false)}
           onSold={(sale) => {
@@ -152,10 +160,13 @@ export default function SalesPage() {
 
 /* ====================== PDV: venda no balcão ====================== */
 
-function PosModal({ products, clients, sellerName, onClose, onSold }: { products: StoreProduct[]; clients: Client[]; sellerName: string; onClose: () => void; onSold: (sale: Sale) => void }) {
+function PosModal({ products, people, personWord, initialPersonId, sellerName, onClose, onSold }: { products: StoreProduct[]; people: SalePerson[]; personWord: string; initialPersonId: string; sellerName: string; onClose: () => void; onSold: (sale: Sale) => void }) {
   const [term, setTerm] = useState("");
   const [cart, setCart] = useState<SaleItem[]>([]);
-  const [clientId, setClientId] = useState("");
+  const [clientId, setClientId] = useState(initialPersonId);
+  const searchRef = useRef<HTMLInputElement>(null);
+  // Resultado da última leitura (bipador ou câmera): mostra o que entrou ou que o código não existe.
+  const [scanMsg, setScanMsg] = useState<{ tone: "success" | "danger"; text: string } | null>(null);
   const [discount, setDiscount] = useState(0);
   const [payments, setPayments] = useState<SegmentPayment[]>([]);
   const [payAmount, setPayAmount] = useState(0);
@@ -182,14 +193,43 @@ function PosModal({ products, clients, sellerName, onClose, onSold }: { products
     setTerm("");
   }
 
-  /** Enter na busca: se bater exatamente com um código (leitor de código de barras), adiciona direto. */
-  function onSearchKey(e: React.KeyboardEvent) {
-    if (e.key !== "Enter") return;
-    e.preventDefault();
-    const t = searchKey(term);
-    const exact = active.find((p) => p.code && searchKey(p.code) === t) || (results.length === 1 ? results[0] : undefined);
-    if (exact) add(exact);
+  /**
+   * Chegou um código (bipador, câmera ou Enter no campo de busca).
+   * Código que bate exatamente com um produto: entra no carrinho (a leitura repetida soma +1).
+   * Fora o bipador/câmera, o Enter também aceita um nome que deixou um único resultado.
+   */
+  function handleCode(raw: string, strict: boolean) {
+    const code = normalizeCode(raw);
+    if (!code) return;
+    const hit = findByCode(products, code, (p) => [p.code]);
+    if (hit) {
+      if (hit.active === false) {
+        beep(false);
+        setScanMsg({ tone: "danger", text: `${hit.name} está inativo e não pode ser vendido. Ative em “Produtos”.` });
+        setTerm("");
+      } else {
+        beep(true);
+        add(hit);
+        setScanMsg({ tone: "success", text: `${hit.name} adicionado.` });
+      }
+      searchRef.current?.focus();
+      return;
+    }
+    if (!strict && results.length === 1) {
+      add(results[0]);
+      setScanMsg(null);
+      return;
+    }
+    // Parece um código de barras (só números) e não existe: avisa em vez de ficar calado.
+    if (strict || /^\d{8,}$/.test(code)) {
+      beep(false);
+      setScanMsg({ tone: "danger", text: `Código ${code} não está cadastrado. Cadastre o produto em “Produtos” e leia de novo.` });
+      setTerm("");
+    }
   }
+
+  // Bipador com o cursor fora do campo de busca (ex.: depois de clicar em um botão).
+  useBarcodeWedge((code) => handleCode(code, true), true);
 
   const setQty = (idx: number, q: number) => setCart((c) => (q <= 0 ? c.filter((_, i) => i !== idx) : c.map((x, i) => (i === idx ? { ...x, quantity: q } : x))));
 
@@ -206,8 +246,8 @@ function PosModal({ products, clients, sellerName, onClose, onSold }: { products
     if (cart.length === 0) return setError("Adicione pelo menos um produto.");
     if (cart.some((i) => !(i.unitValue >= 0))) return setError("Confira os preços dos itens.");
     if (discount < 0 || discount > saleItemsTotal(cart)) return setError("O desconto não pode ser negativo nem maior que o total.");
-    const client = clients.find((c) => c.id === clientId);
-    if (remaining > 0.009 && !client) return setError(`Falta receber ${brl(remaining)}. Para vender fiado, escolha o cliente; senão, registre o pagamento completo.`);
+    const client = people.find((c) => c.id === clientId);
+    if (remaining > 0.009 && !client) return setError(`Falta receber ${brl(remaining)}. Para vender fiado, escolha quem está comprando; senão, registre o pagamento completo.`);
     const lacking = cart.filter((i) => i.productId && inCart(i.productId) > stockOf(i.productId));
     if (lacking.length && !window.confirm(`Estoque insuficiente para: ${[...new Set(lacking.map((i) => i.name))].join(", ")}.\n\nVender mesmo assim? O estoque ficará negativo.`)) return;
     if (remaining > 0.009 && !window.confirm(`Ficarão ${brl(remaining)} a receber de ${client!.fullName}. Confirmar venda fiado?`)) return;
@@ -227,10 +267,17 @@ function PosModal({ products, clients, sellerName, onClose, onSold }: { products
       <div className="grid gap-6 lg:grid-cols-[1.1fr_1fr]">
         {/* Produtos */}
         <section aria-label="Produtos">
-          {/* Enter na busca adiciona o produto (serve para leitor de código de barras) */}
-          <div onKeyDown={onSearchKey}>
-            <SearchField value={term} onChange={setTerm} placeholder="Buscar produto ou ler código de barras..." />
-          </div>
+          {/* Bipador: o Enter do leitor adiciona o produto. Câmera: botão à direita, lê vários seguidos. */}
+          <ScanSearchField
+            value={term}
+            onChange={(v) => { setTerm(v); setScanMsg(null); }}
+            onSubmitCode={(code) => handleCode(code, false)}
+            placeholder="Buscar produto ou ler código de barras..."
+            autoFocus
+            inputRef={searchRef}
+            continuousCamera
+          />
+          {scanMsg && <div className="mt-2"><Notice tone={scanMsg.tone}>{scanMsg.text}</Notice></div>}
           <div className="mt-3">
             {active.length === 0 ? (
               <p className="rounded-xl border border-dashed border-ink-600 px-3 py-6 text-center text-sm text-mist-500">Nenhum produto ativo. Cadastre em “Produtos”.</p>
@@ -280,10 +327,10 @@ function PosModal({ products, clients, sellerName, onClose, onSold }: { products
             )}
           </div>
 
-          <Field label="Cliente (opcional)">
+          <Field label={`${personWord} (opcional)`}>
             <select value={clientId} onChange={(e) => setClientId(e.target.value)}>
               <option value="">Consumidor (sem cadastro)</option>
-              {clients.map((c) => <option key={c.id} value={c.id}>{c.fullName}</option>)}
+              {people.map((c) => <option key={c.id} value={c.id}>{c.fullName}</option>)}
             </select>
           </Field>
 

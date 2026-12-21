@@ -23,6 +23,9 @@ import { effectiveItemComponents } from "../../utils/components";
 import { MeasureHelp } from "../../components/MeasureHelp";
 import { measureSpecFor, missingMeasures, cleanMeasures, MeasureSpec } from "../../utils/measures";
 import { useAuth } from "../../hooks/useAuth";
+import { ScanSearchField, beep } from "../../components/BarcodeScanner";
+import { useBarcodeWedge } from "../../hooks/useBarcodeWedge";
+import { findByCode } from "../../utils/barcode";
 import { ClientPicker } from "../../components/ClientPicker";
 
 import { errorMessage } from "../../utils/errors";
@@ -126,6 +129,25 @@ export function OrderForm({
   // Se o cadastro do anfitrião sumiu, mantém o nome que já estava salvo no pedido.
   const hostName = hostClientId ? hostClient?.fullName || (hostClientId === existingOrder?.hostClientId ? existingOrder?.hostName || "" : "") : "";
   const pickProduct = products.find((p) => p.id === pickProductId);
+  /** Bipador/câmera: produto simples entra no pedido na hora (bipar de novo soma 1); produto "por peça" fica selecionado para escolher os componentes. */
+  function onScanProduct(raw: string) {
+    const hit = findByCode(products, raw, (p) => [p.barcode, p.internalCode, p.qrCode]);
+    if (!hit) {
+      beep(false);
+      setErrorMsg(`Código ${raw} não encontrado no estoque.`);
+      return;
+    }
+    beep(true);
+    setProductSearchTerm("");
+    if (hit.componentNames && hit.componentNames.length > 0) {
+      setPickProductId(hit.id);
+      setPickComponents([]);
+      setErrorMsg(`${hit.name} é por peça: escolha os componentes e clique em Adicionar.`);
+      return;
+    }
+    addItem(hit);
+  }
+  useBarcodeWedge(onScanProduct, true);
   const filteredProducts = useMemo(() => ProductService.search(products, productSearchTerm), [products, productSearchTerm]);
   const filteredClients = useMemo(() => ClientService.search(clients, clientSearchTerm), [clients, clientSearchTerm]);
   const totalPaidSoFar = isEdit ? existingOrder!.amountPaid : payments.reduce((s, p) => s + p.amount, 0);
@@ -250,10 +272,11 @@ export function OrderForm({
     setPayments((prev) => prev.filter((_, i) => i !== index));
   }
 
-  function addItem() {
-    const product = products.find((p) => p.id === pickProductId);
+  function addItem(productOverride?: Product) {
+    const product = productOverride ?? products.find((p) => p.id === pickProductId);
     if (!product) return;
-    if (pickQty < 1) return;
+    const wanted = productOverride ? 1 : pickQty;
+    if (wanted < 1) return;
 
     const hasComponents = Boolean(product.componentNames && product.componentNames.length > 0);
     if (hasComponents && pickComponents.length === 0) {
@@ -264,7 +287,7 @@ export function OrderForm({
     // Produto com componentes: cada linha representa um conjunto específico
     // de peças de UMA unidade — não faz sentido "2 paletós" se o produto em
     // si tem 1 unidade cadastrada, então a quantidade fica sempre 1.
-    const qty = hasComponents ? 1 : pickQty;
+    const qty = hasComponents ? 1 : wanted;
     const existingQty = hasComponents ? 0 : items.filter((i) => i.productId === product.id).reduce((s, i) => s + i.quantity, 0);
     if (!hasComponents && existingQty + qty > product.availableQuantity) {
       setErrorMsg(
@@ -734,7 +757,7 @@ export function OrderForm({
         <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
           <div className="md:col-span-4">
             <label>Buscar produto</label>
-            <input value={productSearchTerm} onChange={(e) => setProductSearchTerm(e.target.value)} placeholder="Nome, código, marca, cor..." />
+            <ScanSearchField value={productSearchTerm} onChange={setProductSearchTerm} onSubmitCode={onScanProduct} placeholder="Nome, código ou ler código de barras..." />
           </div>
           <div className="md:col-span-5">
             <label>Produto {productSearchTerm && `(${filteredProducts.length} encontrado(s))`}</label>
@@ -764,7 +787,7 @@ export function OrderForm({
             <button
               type="button"
               className="btn-secondary w-full"
-              onClick={addItem}
+              onClick={() => addItem()}
               disabled={
                 !pickProductId ||
                 Boolean(pickProduct?.componentNames && pickProduct.componentNames.length > 0 && pickComponents.length === 0)

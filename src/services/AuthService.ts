@@ -10,8 +10,11 @@ import { auth, db } from "../firebase/firebaseConfig";
 import {
   LEGACY_TENANT_ID,
   LEGACY_TENANT_META,
+  BLOCK_EXPIRED_SUBSCRIPTION,
   BLOCK_EXPIRED_TRIAL,
+  SUBSCRIPTION_ENDED_MESSAGE,
   TRIAL_ENDED_MESSAGE,
+  isSubscriptionExpired,
   isTrialExpired,
   TenantMeta,
   getCurrentTenantId,
@@ -142,6 +145,7 @@ export const AuthService = {
       themeDefault: d.themeDefault === "light" || d.themeDefault === "dark" ? d.themeDefault : "auto",
       plan: d.plan === "active" ? "active" : "trial",
       trialEndsAt: ends && typeof ends.toDate === "function" ? ends.toDate() : null,
+      paidUntil: d.paidUntil && typeof d.paidUntil.toDate === "function" ? d.paidUntil.toDate() : null,
       legacy: false,
       suspended: d.suspended === true,
     };
@@ -199,6 +203,13 @@ export const AuthService = {
         const ends = d.trialEndsAt && typeof d.trialEndsAt.toDate === "function" ? d.trialEndsAt.toDate() : null;
         if (isTrialExpired({ legacy: false, plan: d.plan === "active" ? "active" : "trial", trialEndsAt: ends })) {
           throw new Error(TRIAL_ENDED_MESSAGE);
+        }
+      }
+      if (BLOCK_EXPIRED_SUBSCRIPTION && tSnap.exists()) {
+        const d = tSnap.data() as { plan?: string; paidUntil?: Timestamp };
+        const paid = d.paidUntil && typeof d.paidUntil.toDate === "function" ? d.paidUntil.toDate() : null;
+        if (isSubscriptionExpired({ legacy: false, plan: d.plan === "active" ? "active" : "trial", paidUntil: paid })) {
+          throw new Error(SUBSCRIPTION_ENDED_MESSAGE);
         }
       }
     }

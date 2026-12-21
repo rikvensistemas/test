@@ -60,8 +60,8 @@ const SEGMENT_ONLY: Record<string, string[]> = {
   vehicles: ["oficina"],
   serviceOrders: ["oficina"],
   parts: ["oficina"],
-  storeProducts: ["loja"],
-  sales: ["loja"],
+  storeProducts: ["loja", "clinica", "oficina", "barbearia"],
+  sales: ["loja", "clinica", "oficina", "barbearia"],
   staff: ["clinica", "oficina"],
   services: ["clinica", "oficina"],
 };

@@ -52,6 +52,11 @@ export default function SegmentFinancial() {
 
   // A receber: serviço já realizado e ainda não pago por inteiro.
   const toReceive = useMemo(() => {
+    const productOpen = isStore ? 0 : round2(sales.filter((s) => s.status !== "cancelada").reduce((a, s) => a + Math.max(0, s.openValue || 0), 0));
+    return productOpen + serviceToReceive();
+  }, [isClinic, isStore, isBarber, appointments, orders, sales, bookings]);
+
+  function serviceToReceive() {
     if (isClinic) {
       return round2(
         appointments
@@ -68,7 +73,7 @@ export default function SegmentFinancial() {
     }
     if (isStore) return round2(sales.filter((s) => s.status !== "cancelada").reduce((a, s) => a + Math.max(0, s.openValue || 0), 0));
     return round2(orders.filter((o) => o.status === "pronto" || o.status === "entregue").reduce((s, o) => s + Math.max(0, o.openValue || 0), 0));
-  }, [isClinic, isStore, isBarber, appointments, orders, sales, bookings]);
+  }
 
   const byMethod = useMemo(() => {
     const m = new Map<string, number>();

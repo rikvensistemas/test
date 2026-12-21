@@ -3,11 +3,17 @@ import { useSearchParams } from "react-router-dom";
 import { Modal, ConfirmDialog } from "../../components/Modal";
 import { PageHeader } from "../../components/PageHeader";
 import { StatCard } from "../../components/StatCard";
-import { EmptyState, Field, Notice, Pill, SearchField } from "../../components/ui";
+import { EmptyState, Field, Notice, Pill } from "../../components/ui";
+import { BarcodeField, ScanSearchField, beep } from "../../components/BarcodeScanner";
 import { ImageUpload } from "../../components/ImageUpload";
 import { ZoomableImage } from "../../components/ImageLightbox";
 import { DrillDown, DrillDownModal } from "../../components/DrillDownModal";
 import { useAuth } from "../../hooks/useAuth";
+import { useBarcodeWedge } from "../../hooks/useBarcodeWedge";
+import { openPrintWindow } from "../../services/DocumentService";
+import { findByCode, generateEan13, normalizeCode, sameCode } from "../../utils/barcode";
+import { labelsHtml } from "../../utils/labels";
+import { code128Svg } from "../../utils/barcode";
 import { StoreProductService } from "../../services/StoreProductService";
 import { StoreProduct } from "../../types";
 import { brl, round2 } from "../../utils/segmentPayments";
@@ -31,6 +37,10 @@ export default function StoreProductsPage() {
   const [detail, setDetail] = useState<DrillDown | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  // Etiquetas: produto escolhido + quantas cópias imprimir.
+  const [labelFor, setLabelFor] = useState<StoreProduct | null>(null);
+  const [copies, setCopies] = useState(1);
+  const [scanMsg, setScanMsg] = useState<{ tone: "success" | "warn" | "danger"; text: string } | null>(null);
 
   useEffect(() => StoreProductService.subscribeAll(setProducts), []);
   useEffect(() => {
@@ -47,9 +57,9 @@ export default function StoreProductsPage() {
   const categories = useMemo(() => [...new Set(products.map((p) => p.category).filter(Boolean))] as string[], [products]);
   const filtered = useMemo(() => StoreProductService.search(products, term).filter((p) => !onlyLow || (p.active && StoreProductService.isLow(p))), [products, term, onlyLow]);
 
-  function openCreate() {
+  function openCreate(code = "") {
     setEditing(null);
-    setForm(EMPTY);
+    setForm({ ...EMPTY, code });
     setError(null);
     setOpen(true);
   }
@@ -67,7 +77,7 @@ export default function StoreProductsPage() {
     if (form.saleValue <= 0) return setError("Informe o preço de venda.");
     if (form.costValue < 0) return setError("O custo não pode ser negativo.");
     const code = form.code.trim();
-    if (code && products.some((p) => p.code.toLowerCase() === code.toLowerCase() && p.id !== editing?.id)) return setError("Já existe um produto com esse código.");
+    if (code && products.some((p) => sameCode(p.code, code) && p.id !== editing?.id)) return setError("Já existe um produto com esse código.");
     setSaving(true);
     try {
       const data = { ...form, name: form.name.trim(), code, category: form.category.trim() };
@@ -79,6 +89,40 @@ export default function StoreProductsPage() {
     } finally {
       setSaving(false);
     }
+  }
+
+  /**
+   * Leu um código (bipador, câmera ou Enter no campo de busca):
+   *  - produto já cadastrado → mostra só ele na lista;
+   *  - código novo → abre o cadastro com o código já preenchido (a pessoa só completa nome e preço).
+   */
+  function onCode(raw: string) {
+    const code = normalizeCode(raw);
+    if (!code) return;
+    const hit = findByCode(products, code, (p) => [p.code]);
+    if (hit) {
+      beep(true);
+      setTerm(hit.code);
+      setOnlyLow(false);
+      setScanMsg({ tone: "success", text: `${hit.name}: ${hit.quantity} em estoque · ${brl(hit.saleValue)}.` });
+      return;
+    }
+    if (can("storeProducts", "create")) {
+      beep(false);
+      setScanMsg({ tone: "warn", text: `Código ${code} ainda não cadastrado. Preencha os dados para cadastrar.` });
+      openCreate(code);
+    } else {
+      beep(false);
+      setScanMsg({ tone: "danger", text: `Código ${code} não está cadastrado.` });
+    }
+  }
+  // Bipador com o cursor fora de qualquer campo (e nenhuma janela aberta).
+  useBarcodeWedge(onCode, !open && !adjusting && !labelFor);
+
+  function printLabels(items: { name: string; code: string; price: number; copies: number }[]) {
+    const printable = items.filter((i) => i.code);
+    if (printable.length === 0) return setScanMsg({ tone: "warn", text: "Nenhum produto com código para imprimir etiqueta." });
+    openPrintWindow(labelsHtml(printable), "Etiquetas");
   }
 
   async function applyAdjust() {
@@ -93,8 +137,11 @@ export default function StoreProductsPage() {
   return (
     <div className="space-y-5">
       <PageHeader title="Produtos" subtitle="O que a loja vende, com preço e estoque. A venda baixa o estoque sozinha." icon="package">
-        {can("storeProducts", "create") && <button className="btn-primary" onClick={openCreate}><span aria-hidden="true">+</span> Novo produto</button>}
+        {can("storeProducts", "print") && <button className="btn-secondary" disabled={filtered.every((p) => !p.code)} onClick={() => printLabels(filtered.map((p) => ({ name: p.name, code: p.code, price: p.saleValue, copies: 1 })))} title="Uma etiqueta com código de barras para cada produto da lista">Etiquetas da lista</button>}
+        {can("storeProducts", "create") && <button className="btn-primary" onClick={() => openCreate()}><span aria-hidden="true">+</span> Novo produto</button>}
       </PageHeader>
+
+      {scanMsg && <Notice tone={scanMsg.tone === "danger" ? "danger" : scanMsg.tone === "warn" ? "warn" : "success"}>{scanMsg.text}</Notice>}
 
       <div className="grid gap-3 sm:grid-cols-3">
         <StatCard label="Produtos" value={products.length} icon="package" onClick={() => setDetail({ title: "Produtos", rows: products.map((p) => ({ label: p.name, sub: `${p.quantity} em estoque`, value: brl(p.saleValue), image: p.photoUrl })) })} />
@@ -103,7 +150,7 @@ export default function StoreProductsPage() {
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
-        <SearchField value={term} onChange={setTerm} placeholder="Nome, código ou categoria..." className="w-full max-w-sm" />
+        <ScanSearchField value={term} onChange={(v) => { setTerm(v); setScanMsg(null); }} onSubmitCode={onCode} placeholder="Nome, código ou ler código de barras..." className="w-full max-w-sm" />
         <label className="flex cursor-pointer items-center gap-2 !mb-0 !normal-case !tracking-normal !text-sm !font-medium">
           <input type="checkbox" className="!w-auto" checked={onlyLow} onChange={(e) => setOnlyLow(e.target.checked)} /> Só estoque baixo
         </label>
@@ -113,7 +160,7 @@ export default function StoreProductsPage() {
         {filtered.length === 0 ? (
           <EmptyState icon="package" title={products.length === 0 ? "Nenhum produto cadastrado" : "Nenhum produto encontrado"}
             text={products.length === 0 ? "Cadastre o que a loja vende para começar a registrar vendas." : "Tente outro filtro."}
-            action={products.length === 0 && can("storeProducts", "create") ? <button className="btn-primary" onClick={openCreate}>Cadastrar produto</button> : undefined} />
+            action={products.length === 0 && can("storeProducts", "create") ? <button className="btn-primary" onClick={() => openCreate()}>Cadastrar produto</button> : undefined} />
         ) : (
           <table className="table-shell">
             <thead><tr><th>Código</th><th>Produto</th><th>Preço</th><th>Custo</th><th>Estoque</th><th></th></tr></thead>
@@ -129,6 +176,7 @@ export default function StoreProductsPage() {
                     <p className="text-[11px] text-mist-500">mínimo {p.minQuantity}</p>
                   </td>
                   <td className="flex justify-end gap-2">
+                    {p.code && can("storeProducts", "print") && <button className="btn-ghost !px-2 !py-1 text-xs" onClick={() => { setLabelFor(p); setCopies(Math.max(1, p.quantity || 1)); }} title="Imprimir etiqueta com código de barras">Etiqueta</button>}
                     {can("storeProducts", "edit") && <button className="btn-secondary !px-2.5 !py-1 text-xs" onClick={() => { setAdjusting(p); setDelta(0); }}>Entrada / saída</button>}
                     {can("storeProducts", "edit") && <button className="btn-ghost !px-2 !py-1 text-xs" onClick={() => openEdit(p)}>Editar</button>}
                     {can("storeProducts", "delete") && <button className="btn-ghost !px-2 !py-1 text-xs text-danger" onClick={() => setToDelete(p)}>Excluir</button>}
@@ -144,7 +192,9 @@ export default function StoreProductsPage() {
         <form onSubmit={save} className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-3">
             <Field label="Nome *" className="sm:col-span-2"><input required autoFocus value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
-            <Field label="Código / barras"><input value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} /></Field>
+            <Field label="Código de barras" hint="Bipe, use a câmera ou digite. Sem código de fábrica? Toque em “Gerar”.">
+              <BarcodeField value={form.code} onChange={(code) => setForm((f) => ({ ...f, code }))} onGenerate={() => setForm((f) => ({ ...f, code: generateEan13((c) => products.some((p) => sameCode(p.code, c))) }))} />
+            </Field>
             <Field label="Categoria"><input list="store-categories" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} placeholder="Ex.: Camisetas" /></Field>
             <datalist id="store-categories">{categories.map((c) => <option key={c} value={c} />)}</datalist>
             <Field label="Custo (R$)"><input type="number" step="0.01" min="0" value={form.costValue || ""} onChange={(e) => setForm({ ...form, costValue: Number(e.target.value) })} placeholder="0" /></Field>
@@ -174,6 +224,20 @@ export default function StoreProductsPage() {
             <div className="flex justify-end gap-2">
               <button className="btn-secondary" onClick={() => setAdjusting(null)}>Cancelar</button>
               <button className="btn-primary" disabled={!delta} onClick={applyAdjust}>Aplicar</button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      <Modal open={Boolean(labelFor)} onClose={() => setLabelFor(null)} title={`Etiqueta — ${labelFor?.name || ""}`}>
+        {labelFor && (
+          <div className="space-y-4">
+            <div className="flex justify-center rounded-xl border border-ink-600 bg-white p-3" dangerouslySetInnerHTML={{ __html: code128Svg(labelFor.code, { height: 48, moduleWidth: 1.8 }) }} />
+            <p className="text-sm text-mist-500">Cada etiqueta (50 × 30 mm) leva o nome, o código de barras e o preço. Imprima em papel comum para colar ou em impressora de etiquetas.</p>
+            <Field label="Quantas etiquetas?" className="w-40"><input type="number" min="1" max="500" step="1" autoFocus value={copies} onChange={(e) => setCopies(Number(e.target.value))} /></Field>
+            <div className="flex justify-end gap-2">
+              <button className="btn-secondary" onClick={() => setLabelFor(null)}>Cancelar</button>
+              <button className="btn-primary" disabled={!(copies >= 1)} onClick={() => { printLabels([{ name: labelFor.name, code: labelFor.code, price: labelFor.saleValue, copies }]); setLabelFor(null); }}>Imprimir</button>
             </div>
           </div>
         )}

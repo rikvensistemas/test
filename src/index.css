@@ -122,6 +122,19 @@ body,
   height: 100%;
 }
 
+/* Celular: a página nunca "balança" para os lados. Sem isso, qualquer elemento
+   um pouco mais largo que a tela deixa arrastar o conteúdo na horizontal
+   (e o gesto de voltar do navegador atrapalha o menu). Tabelas largas rolam
+   dentro do próprio cartão, não na página. */
+html {
+  overflow-x: hidden;
+  overscroll-behavior-x: none;
+}
+body {
+  overscroll-behavior-x: none;
+  max-width: 100vw;
+}
+
 body {
   @apply text-mist-100 font-body antialiased;
   -webkit-font-smoothing: antialiased;

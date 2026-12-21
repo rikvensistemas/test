@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
+import { useProductSales } from "../hooks/useProductSales";
 import { AppointmentService } from "../services/AppointmentService";
 import { ClientService } from "../services/ClientService";
 import { PatientService } from "../services/PatientService";
@@ -28,6 +29,8 @@ export function SegmentSearch() {
   const { segment, can } = useAuth();
   const isClinic = segment.id === "clinica";
   const isStore = segment.id === "loja";
+  // Clínica/oficina que também vendem produtos: a busca inclui produtos e vendas.
+  const extraProducts = useProductSales().enabled && !isStore;
 
   const [patients, setPatients] = useState<Patient[]>([]);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
@@ -43,6 +46,16 @@ export function SegmentSearch() {
   // Só lê o banco quando alguém realmente pesquisa.
   const [active, setActive] = useState(false);
   if (!active && term.trim().length >= 2) setActive(true);
+
+  useEffect(() => {
+    if (!active || !extraProducts) return;
+    const a = SaleService.subscribeAll(setSales);
+    const b = StoreProductService.subscribeAll(setStoreProducts);
+    return () => {
+      a();
+      b();
+    };
+  }, [active, extraProducts]);
 
   useEffect(() => {
     if (!active) return;
@@ -142,9 +155,17 @@ export function SegmentSearch() {
         });
       }
     }
+    if (extraProducts) {
+      if (can("storeProducts", "view")) {
+        out.push({ label: "Produtos", hits: StoreProductService.search(storeProducts, term).slice(0, 5).map((p) => ({ id: p.id, title: p.name, hint: p.code, to: `/produtos?buscar=${encodeURIComponent(p.code || p.name)}` })) });
+      }
+      if (can("sales", "view")) {
+        out.push({ label: "Vendas de produtos", hits: SaleService.search(sales, term).slice(0, 4).map((s) => ({ id: s.id, title: s.number, hint: `${s.clientName} · ${dateBR(s.date)}`, to: `/vendas?buscar=${encodeURIComponent(s.number)}` })) });
+      }
+    }
     void q;
     return out.filter((g) => g.hits.length > 0);
-  }, [term, isClinic, isStore, patients, appointments, clients, vehicles, orders, sales, storeProducts, can]);
+  }, [term, isClinic, isStore, extraProducts, patients, appointments, clients, vehicles, orders, sales, storeProducts, can]);
 
   function go(to: string) {
     setOpen(false);

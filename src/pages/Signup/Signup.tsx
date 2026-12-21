@@ -10,12 +10,14 @@ import { slugify } from "../../firebase/tenant";
 import { NICHES, NicheId, getNiche } from "../../utils/niches";
 import { SEGMENTS, SegmentId, getSegment, isSegmentId } from "../../utils/segments";
 import { SegmentArt } from "../../components/SegmentArt";
-import { TRIAL_DAYS, TenantService, validateCode, validateUsername } from "../../services/TenantService";
+import { TenantService, validateCode, validateUsername } from "../../services/TenantService";
+import { useTrialDays } from "../../hooks/useTrialDays";
 
 import { errorMessage } from "../../utils/errors";
 type CodeState = "idle" | "checking" | "free" | "taken" | "invalid";
 
 export default function Signup() {
+  const trialDays = useTrialDays();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const { isAuthenticated } = useAuth();
@@ -151,7 +153,7 @@ export default function Signup() {
           </h1>
           <ul className="mt-8 space-y-4 text-sm text-white/75">
             {[
-              `${TRIAL_DAYS} dias de teste grátis, sem cartão.`,
+              `${trialDays} dias de teste grátis, sem cartão.`,
               "Você já entra como administrador do painel.",
               "Dados só da sua empresa, separados de todos os outros painéis.",
               "Dê à sua empresa o nome que quiser e mude depois.",
@@ -380,7 +382,7 @@ export default function Signup() {
                 </button>
               </div>
               <p className="mt-4 text-center text-xs text-mist-500">
-                Ao criar o painel você começa {TRIAL_DAYS} dias de teste grátis e já entra como administrador.
+                Ao criar o painel você começa {trialDays} dias de teste grátis e já entra como administrador.
               </p>
             </form>
           )}
