@@ -8,6 +8,7 @@ import { useAuth } from "../../hooks/useAuth";
 import { NICHES, NicheId, getNiche } from "../../utils/niches";
 import { SEGMENTS, SegmentId, countWord, getSegment, segmentsSentence } from "../../utils/segments";
 import { SegmentArt } from "../../components/SegmentArt";
+import { OfferSection } from "./OfferSection";
 import { JourneyBoard } from "./JourneyBoard";
 import { useTrialDays } from "../../hooks/useTrialDays";
 import { CONTENT, COMMON_FAQ, Journey } from "./landingContent";
@@ -113,6 +114,7 @@ export default function Landing() {
       </header>
 
       <main>
+        <OfferSection />
         {/* ----------------------- Hero: escolha do sistema ----------------------- */}
         <section id="sistemas" className="relative scroll-mt-20 overflow-hidden">
           <SilverLights />
