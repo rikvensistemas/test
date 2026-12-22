@@ -33,8 +33,9 @@ export function TrialBanner() {
         <span className="text-mist-500">
           {late
             ? `O acesso é encerrado ${SUBSCRIPTION_GRACE_DAYS} dias depois do vencimento. Fale com a RIKVEN para renovar — seus dados continuam guardados.`
-            : "Fale com a RIKVEN para renovar e não perder o acesso."}
+            : "Renove para não perder o acesso."}
         </span>
+        <Link to="/meu-plano" className="ml-auto text-xs font-semibold underline">Renovar agora</Link>
       </div>
     );
   }
@@ -70,7 +71,10 @@ export function TrialBanner() {
           : "Use tudo à vontade: pedidos, estoque, agenda, caixa e equipe."}
       </span>
       {isAdmin && (
-        <Link to="/configuracoes" className="ml-auto text-xs font-semibold underline underline-offset-2 hover:opacity-80">
+        <Link to="/meu-plano" className="ml-auto text-xs font-semibold underline">Ver planos</Link>
+      )}
+      {isAdmin && (
+        <Link to="/configuracoes" className="text-xs font-semibold underline underline-offset-2 hover:opacity-80">
           Personalizar painel
         </Link>
       )}

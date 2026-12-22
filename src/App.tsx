@@ -1,4 +1,5 @@
 import Renovar from "./pages/Renovar";
+import MeuPlano from "./pages/MeuPlano";
 import React, { Suspense, useEffect } from "react";
 import { HashRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "./hooks/useAuth";
@@ -204,6 +205,7 @@ export default function App() {
             <Route path="despesas" element={<ProtectedRoute requiredModule="expenses"><Expenses /></ProtectedRoute>} />
             <Route path="configuracoes" element={<ProtectedRoute requiredModule="settings"><Settings /></ProtectedRoute>} />
             <Route path="logs" element={<LogsPage />} />
+            <Route path="meu-plano" element={<ProtectedRoute adminOnly><MeuPlano /></ProtectedRoute>} />
             <Route path="banco-de-dados" element={<ProtectedRoute adminOnly><DatabasePage /></ProtectedRoute>} />
 
             {/* ---- Locação ---- */}

@@ -9,6 +9,7 @@ import { NICHES, NicheId, getNiche } from "../../utils/niches";
 import { SEGMENTS, SegmentId, countWord, getSegment, segmentsSentence } from "../../utils/segments";
 import { SegmentArt } from "../../components/SegmentArt";
 import { OfferSection } from "./OfferSection";
+import { brl, usePrices } from "../../services/billing";
 import { JourneyBoard } from "./JourneyBoard";
 import { useTrialDays } from "../../hooks/useTrialDays";
 import { CONTENT, COMMON_FAQ, Journey } from "./landingContent";
@@ -41,6 +42,8 @@ function cardSpan(i: number, n: number): string {
 
 export default function Landing() {
   const trialDays = useTrialDays();
+  const { monthly, yearly } = usePrices();
+  const freeLabel = trialDays === 30 ? "1 mês" : `${trialDays} dias`;
   const navigate = useNavigate();
   const { isAuthenticated } = useAuth();
   const [segmentId, setSegmentId] = useState<SegmentId>("locacao");
@@ -114,7 +117,6 @@ export default function Landing() {
       </header>
 
       <main>
-        <OfferSection />
         {/* ----------------------- Hero: escolha do sistema ----------------------- */}
         <section id="sistemas" className="relative scroll-mt-20 overflow-hidden">
           <SilverLights />
@@ -173,9 +175,17 @@ export default function Landing() {
 
                     <p className="mt-4 text-xs text-mist-500">Ex.: {s.examples.join(" · ")}</p>
 
-                    <div className="mt-auto flex flex-wrap gap-2 pt-6">
+                    <div className="mt-auto pt-6">
+                      {monthly && (
+                        <p className="text-sm text-mist-500">
+                          <span className="font-marca text-2xl font-bold text-mist-100">{brl(monthly.price)}</span> por mês
+                          {yearly && <span className="block">ou 12x de {brl(yearly.price / 12)} no plano anual</span>}
+                        </p>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap gap-2 pt-4">
                       <button onClick={() => start(s.id)} className="btn-primary !px-4 !py-2.5">
-                        Criar painel grátis
+                        Testar {freeLabel} grátis
                         <Icon name="arrowRight" size={16} />
                       </button>
                       <button onClick={() => choose(s.id)} className="btn-secondary !px-4 !py-2.5" aria-label={`Ver detalhes do ${s.label}`}>
@@ -188,10 +198,12 @@ export default function Landing() {
             </div>
 
             <p className="mt-6 text-sm text-mist-500">
-              {trialDays} dias grátis, sem cartão. Seu painel fica pronto em poucos minutos e você já entra como administrador.
+              {freeLabel} grátis, sem cartão. Seu painel fica pronto em poucos minutos e você já entra como administrador.
             </p>
           </div>
         </section>
+
+        <OfferSection />
 
         {/* ----------------------- Detalhes do sistema escolhido ----------------------- */}
         <section

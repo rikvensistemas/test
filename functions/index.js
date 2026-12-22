@@ -8,7 +8,7 @@ initializeApp();
 setGlobalOptions({ region: "southamerica-east1", maxInstances: 5 });
 const db = getFirestore();
 const TOKEN = defineSecret("MP_TOKEN");
-const SITE = "https://rikvensistemas.github.io/test/"; // confira o endereço do seu site
+const SITE = "https://rikven.com.br/";
 
 async function load(code) {
   const id = String(code || "").trim().toLowerCase();
@@ -18,12 +18,21 @@ async function load(code) {
   const x = t.data();
   if (x.plan === "active" && !x.paidUntil) throw new HttpsError("failed-precondition", "Este painel não tem vencimento.");
   const plans = (cfg.data()?.plans || []).filter((p) => p.active && p.price > 0 && (!p.only?.length || p.only.includes(id)));
-  return { id, tenant: x, plans };
+  // preço exclusivo substitui o plano normal de mesma duração
+  const own = plans.filter((p) => p.only?.length);
+  return { id, tenant: x, plans: plans.filter((p) => p.only?.length || !own.some((o) => o.months === p.months)) };
 }
 
 export const planos = onCall(async ({ data }) => {
   const { tenant, plans } = await load(data.code);
-  return { name: tenant.panelName, plans: plans.map(({ id, name, price, months }) => ({ id, name, price, months })) };
+  return { name: tenant.panelName, current: tenant.planName || null, plans: plans.map(({ id, name, price, months }) => ({ id, name, price, months })) };
+});
+
+// Preços públicos da página inicial (sem os planos exclusivos).
+export const precos = onCall(async () => {
+  const cfg = await db.doc("platformMeta/_planos").get();
+  const plans = (cfg.data()?.plans || []).filter((p) => p.active && p.price > 0 && !p.only?.length);
+  return { plans: plans.map(({ name, price, months }) => ({ name, price, months })) };
 });
 
 export const pagar = onCall({ secrets: [TOKEN] }, async ({ data }) => {
@@ -33,7 +42,7 @@ export const pagar = onCall({ secrets: [TOKEN] }, async ({ data }) => {
   const p = plans.find((x) => x.id === data.planId);
   if (!p) throw new HttpsError("not-found", "Plano indisponível.");
   const order = db.collection("platformOrders").doc();
-  await order.set({ tenantId: id, price: p.price, months: p.months, createdAt: FieldValue.serverTimestamp() });
+  await order.set({ tenantId: id, price: p.price, months: p.months, planName: p.name, createdAt: FieldValue.serverTimestamp() });
   const off = [!p.pix && "bank_transfer", !p.boleto && "ticket", !p.cartao && "credit_card", !p.cartao && "debit_card"].filter(Boolean);
   const amount = p.price.toFixed(2);
   const r = await fetch("https://api.mercadopago.com/v1/orders", {
@@ -81,7 +90,7 @@ export const webhookMP = onRequest({ secrets: [TOKEN] }, async (req, res) => {
       d.setMonth(d.getMonth() + o.months);
       until = Timestamp.fromDate(d);
     }
-    tx.update(tRef, { plan: "active", paidUntil: until });
+    tx.update(tRef, { plan: "active", paidUntil: until, ...(o.planName && { planName: o.planName }) });
     tx.set(payRef, {
       tenantId: o.tenantId, panelName: t.panelName, amount: paid, months: o.months,
       method: type === "bank_transfer" ? "pix" : type === "ticket" ? "boleto" : "cartao",
