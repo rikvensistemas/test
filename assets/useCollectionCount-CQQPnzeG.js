@@ -1,0 +1,1 @@
+import{r as e}from"./vendor-react-Du6yjX2Q.js";import{j as s}from"./vendor-firebase-uS2DWE9D.js";import{w as a}from"./index-DgNrQQaC.js";function i(t){const[u,n]=e.useState(null);return e.useEffect(()=>{let r=!0;return s(a(t)).then(o=>r&&n(o.data().count)).catch(o=>{}),()=>{r=!1}},[t]),u}export{i as u};
