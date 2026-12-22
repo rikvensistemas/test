@@ -13,10 +13,11 @@ import { SEGMENTS, SegmentId } from "../../utils/segments";
 import { whatsappNumber } from "../../utils/trial";
 import { ManagePanel } from "./ManagePanel";
 import { ActivityTab, FinanceTab, SettingsTab } from "./OtherTabs";
+import { PlansTab } from "./PlansTab";
 import { PanelsTab } from "./PanelsTab";
 import { situationOf } from "./helpers";
 
-type Tab = "paineis" | "financeiro" | "atividade" | "ajustes";
+type Tab = "paineis" | "financeiro" | "atividade" | "ajustes" | "planos";
 
 export default function Central() {
   const { firebaseUser, loading } = useAuth();
@@ -114,6 +115,7 @@ export function Shell() {
   }, [rows]);
 
   const tabs: { id: Tab; label: string; badge?: number }[] = [
+    { id: "planos", label: "Planos" },
     { id: "paineis", label: "Painéis", badge: summary.atencao || undefined },
     { id: "financeiro", label: "Financeiro" },
     { id: "atividade", label: "Atividade" },
@@ -150,6 +152,7 @@ export function Shell() {
       {error && <div className="rounded-lg bg-danger/10 px-4 py-3 text-sm text-danger" role="alert">{error}</div>}
 
       {tab === "paineis" && <PanelsTab rows={rows} loading={loadingRows} onManage={setManagingId} reload={load} onCreate={() => setShowCreate(true)} />}
+      {tab === "planos" && <PlansTab />}
       {tab === "financeiro" && <FinanceTab rows={rows} onManage={setManagingId} />}
       {tab === "atividade" && <ActivityTab rows={rows} onManage={setManagingId} />}
       {tab === "ajustes" && <SettingsTab rows={rows} trialDays={trialDays} onSaved={setTrialDays} reload={load} />}

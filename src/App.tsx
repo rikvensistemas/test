@@ -1,3 +1,4 @@
+import Renovar from "./pages/Renovar";
 import React, { Suspense, useEffect } from "react";
 import { HashRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "./hooks/useAuth";
@@ -173,6 +174,7 @@ export default function App() {
           <Route path="/login" element={<Login />} />
           <Route path="/inicio" element={<Landing />} />
           <Route path="/criar-painel" element={<Signup />} />
+          <Route path="/renovar" element={<Renovar />} />
           <Route path="/central" element={<Central />} />
           {/* Página pública de agendamento: link externo, sem login */}
           <Route path="/agendar/:codigo" element={<PublicBooking />} />
