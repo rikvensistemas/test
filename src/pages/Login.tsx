@@ -109,7 +109,7 @@ export default function Login() {
               spellCheck={false}
             />
             <p className="text-[11px] text-mist-500 mt-1">
-              É o código que você escolheu ao criar o painel. Se você usa o painel RIKVEN original, deixe em branco.
+              É o código que você escolheu ao criar o painel.
             </p>
           </div>
           <div>

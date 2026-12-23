@@ -193,6 +193,7 @@ export const AuthService = {
 
   async login(username: string, password: string, companyCode?: string) {
     const tenantCode = this.selectTenant(companyCode);
+    if (tenantCode === LEGACY_TENANT_ID) throw new Error("Informe o código da sua empresa.");
     if (tenantCode !== LEGACY_TENANT_ID) {
       const tSnap = await getDoc(doc(db, "tenants", tenantCode));
       if (tSnap.exists() && (tSnap.data() as any).suspended === true) {
