@@ -1,5 +1,8 @@
 import Renovar from "./pages/Renovar";
 import MeuPlano from "./pages/MeuPlano";
+import InstalarPdv from "./pages/InstalarPdv";
+import "./utils/install";
+import { OfflineNotice } from "./components/OfflineNotice";
 import React, { Suspense, useEffect } from "react";
 import { HashRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "./hooks/useAuth";
@@ -171,6 +174,7 @@ export default function App() {
       {/* HashRouter evita configuração extra de servidor no GitHub Pages */}
       <HashRouter>
         <Suspense fallback={<PageLoader fullScreen />}>
+        <OfflineNotice />
         <Routes>
           <Route path="/login" element={<Login />} />
           <Route path="/inicio" element={<Landing />} />
@@ -205,6 +209,7 @@ export default function App() {
             <Route path="despesas" element={<ProtectedRoute requiredModule="expenses"><Expenses /></ProtectedRoute>} />
             <Route path="configuracoes" element={<ProtectedRoute requiredModule="settings"><Settings /></ProtectedRoute>} />
             <Route path="logs" element={<LogsPage />} />
+            <Route path="instalar-pdv" element={<ProtectedRoute requiredModule="sales"><InstalarPdv /></ProtectedRoute>} />
             <Route path="meu-plano" element={<ProtectedRoute adminOnly><MeuPlano /></ProtectedRoute>} />
             <Route path="banco-de-dados" element={<ProtectedRoute adminOnly><DatabasePage /></ProtectedRoute>} />
 

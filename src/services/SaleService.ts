@@ -7,6 +7,17 @@ import { searchKey } from "../utils/text";
 import { clean } from "./crud";
 
 const col = () => tcol("sales");
+
+const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+/** A gravação já fica salva no aparelho; não prende o caixa esperando o servidor. */
+async function save(write: Promise<unknown>) {
+  write.catch((e) => { console.error(e); window.alert("Uma alteração feita no caixa foi recusada pelo servidor. Confira as vendas e o estoque."); });
+  if (navigator.onLine) await Promise.race([write, wait(3000)]);
+}
+
+/** Número provisório, único, para vendas feitas sem internet. */
+const offlineNumber = () => `VD-OFF-${Date.now().toString(36).toUpperCase()}${Math.random().toString(36).slice(2, 4).toUpperCase()}`;
 const countersRef = () => tdoc("companySettings", "counters");
 
 export function saleItemsTotal(items: SaleItem[]): number {
@@ -30,7 +41,12 @@ async function existingProductIds(ids: string[]): Promise<Set<string>> {
   const found = new Set<string>();
   await Promise.all(
     ids.map(async (id) => {
-      if ((await getDoc(tdoc("storeProducts", id))).exists()) found.add(id);
+      try {
+        if ((await getDoc(tdoc("storeProducts", id))).exists()) found.add(id);
+      } catch {
+        // sem internet e fora do cache: o item veio da lista de produtos, então dá baixa
+        found.add(id);
+      }
     })
   );
   return found;
@@ -73,7 +89,9 @@ export const SaleService = {
 
   /** Registra a venda e dá baixa no estoque, tudo na mesma gravação. */
   async create(draft: SaleDraft): Promise<Sale> {
-    const number = await this.nextNumber();
+    const number = navigator.onLine
+      ? await Promise.race([this.nextNumber().catch(offlineNumber), wait(4000).then(offlineNumber)])
+      : offlineNumber();
     const ref = doc(col());
     const amountPaid = round2(sumPayments(draft.payments));
     const { totalValue, openValue } = saleTotals(draft.items, draft.discount, amountPaid);
@@ -97,7 +115,7 @@ export const SaleService = {
     qty.forEach((q, id) => {
       if (q > 0 && valid.has(id)) batch.update(tdoc("storeProducts", id), { quantity: increment(-q), updatedAt: serverTimestamp() });
     });
-    await batch.commit();
+    await save(batch.commit());
     return { ...draft, id: ref.id, number, totalValue, amountPaid, openValue, status: "concluida" } as Sale;
   },
 
@@ -111,21 +129,21 @@ export const SaleService = {
     qty.forEach((q, id) => {
       if (q > 0 && valid.has(id)) batch.update(tdoc("storeProducts", id), { quantity: increment(q), updatedAt: serverTimestamp() });
     });
-    await batch.commit();
+    await save(batch.commit());
   },
 
   async addPayment(sale: Sale, payment: SegmentPayment) {
     const payments = [...(sale.payments || []), payment];
     const amountPaid = round2(sumPayments(payments));
     const { openValue } = saleTotals(sale.items, sale.discount, amountPaid);
-    await updateDoc(tdoc("sales", sale.id), { payments, amountPaid, openValue, updatedAt: serverTimestamp() });
+    await save(updateDoc(tdoc("sales", sale.id), { payments, amountPaid, openValue, updatedAt: serverTimestamp() }));
   },
 
   async removePayment(sale: Sale, paymentId: string) {
     const payments = (sale.payments || []).filter((p) => p.id !== paymentId);
     const amountPaid = round2(sumPayments(payments));
     const { openValue } = saleTotals(sale.items, sale.discount, amountPaid);
-    await updateDoc(tdoc("sales", sale.id), { payments, amountPaid, openValue, updatedAt: serverTimestamp() });
+    await save(updateDoc(tdoc("sales", sale.id), { payments, amountPaid, openValue, updatedAt: serverTimestamp() }));
   },
 
   search(sales: Sale[], term: string): Sale[] {

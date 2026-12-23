@@ -1,6 +1,6 @@
 import { initializeApp } from "firebase/app";
 import { getAuth } from "firebase/auth";
-import { initializeFirestore } from "firebase/firestore";
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager } from "firebase/firestore";
 
 // Configuração do projeto Rikven Sistemas (Firebase: rikven-b2083)
 const firebaseConfig = {
@@ -20,7 +20,11 @@ export const auth = getAuth(app);
 // Cloud Firestore — banco de dados principal do sistema
 // ignoreUndefinedProperties: campos opcionais "undefined" são simplesmente
 // omitidos na gravação, em vez de o Firestore recusar o documento inteiro.
-export const db = initializeFirestore(app, { ignoreUndefinedProperties: true });
+export const db = initializeFirestore(app, {
+  ignoreUndefinedProperties: true,
+  // guarda os dados no aparelho e envia as vendas quando a internet voltar
+  localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
+});
 
 // OBS: Cloud Storage não é utilizado neste projeto (plano Spark / 100% gratuito).
 // Campos de imagem (produtos, clientes) devem ser tratados como URL de texto opcional.
