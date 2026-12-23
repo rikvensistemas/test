@@ -314,6 +314,12 @@ service cloud.firestore {
           /databases/$(database)/documents/tenants/$(tid)/bookingConfig/main);
         allow delete: if tManagerOrAdmin(tid);
       }
+      match /siteOrders/{id} { allow read: if tManagerOrAdmin(tid); }
+      // Site público do painel: todos leem o que foi publicado; só a equipe edita.
+      match /publicSite/{id} {
+        allow get: if resource == null || resource.data.published == true || tMember(tid);
+        allow write: if tManagerOrAdmin(tid);
+      }
       match /bookingSlots/{id} {
         allow read: if true;
         allow create: if tMember(tid) || publicSlotOk(id, /databases/$(database)/documents/tenants/$(tid)/bookings/$(request.resource.data.bookingId));

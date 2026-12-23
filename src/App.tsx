@@ -1,5 +1,7 @@
 import Renovar from "./pages/Renovar";
 import MeuPlano from "./pages/MeuPlano";
+import SiteEditor from "./pages/Site/SiteEditor";
+import PublicSite from "./pages/Site/PublicSite";
 import InstalarPdv from "./pages/InstalarPdv";
 import "./utils/install";
 import { OfflineNotice } from "./components/OfflineNotice";
@@ -182,6 +184,7 @@ export default function App() {
           <Route path="/renovar" element={<Renovar />} />
           <Route path="/central" element={<Central />} />
           {/* Página pública de agendamento: link externo, sem login */}
+          <Route path="/site/:codigo" element={<PublicSite />} />
           <Route path="/agendar/:codigo" element={<PublicBooking />} />
           <Route path="/teste-gratis" element={<Navigate to="/criar-painel" replace />} />
 
@@ -210,6 +213,7 @@ export default function App() {
             <Route path="configuracoes" element={<ProtectedRoute requiredModule="settings"><Settings /></ProtectedRoute>} />
             <Route path="logs" element={<LogsPage />} />
             <Route path="instalar-pdv" element={<ProtectedRoute requiredModule="sales"><InstalarPdv /></ProtectedRoute>} />
+            <Route path="meu-site" element={<ProtectedRoute adminOnly><SiteEditor /></ProtectedRoute>} />
             <Route path="meu-plano" element={<ProtectedRoute adminOnly><MeuPlano /></ProtectedRoute>} />
             <Route path="banco-de-dados" element={<ProtectedRoute adminOnly><DatabasePage /></ProtectedRoute>} />
 

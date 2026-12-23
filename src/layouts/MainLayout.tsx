@@ -80,6 +80,7 @@ const NAV_ITEMS: NavItem[] = [
   { to: "/ajuda-medidas", label: "Ajuda com medidas", icon: "ruler", group: "Ferramentas", feature: "measures", segments: LOC },
   { to: "/configuracoes", label: "Configurações", icon: "settings", group: "Sistema", moduleKey: "settings" },
   { to: "/instalar-pdv", label: "Instalar PDV", icon: "cart", group: "Loja", moduleKey: "sales", segments: LOJ },
+  { to: "/meu-site", label: "Meu site externo", icon: "store", group: "Sistema", adminOnly: true },
   { to: "/meu-plano", label: "Meu plano", icon: "cash", group: "Sistema", adminOnly: true },
   { to: "/banco-de-dados", label: "Banco de dados", icon: "database", group: "Sistema", adminOnly: true },
   { to: "/logs", label: "Logs", icon: "fileText", group: "Sistema", adminOnly: true },
