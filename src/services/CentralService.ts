@@ -1,3 +1,4 @@
+import { getFunctions, httpsCallable } from "firebase/functions";
 import { sendPasswordResetEmail, signInWithEmailAndPassword, signOut } from "firebase/auth";
 import {
   Timestamp,
@@ -413,6 +414,8 @@ export const CentralService = {
    * no Console do Firebase.
    */
   async deletePanel(id: string) {
+    // primeiro o certificado: se falhar, o painel não é excluído e nada fica esquecido
+    await httpsCallable(getFunctions(undefined, "southamerica-east1"), "apagarFiscal")({ panel: id });
     const users = await getDocs(collection(db, "tenants", id, "users"));
     for (const u of users.docs) {
       const username = (u.data() as any).loginUsername;

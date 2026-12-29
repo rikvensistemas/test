@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { NfseBox } from "../Central/NfseBox";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Modal, ConfirmDialog } from "../../components/Modal";
 import { PageHeader } from "../../components/PageHeader";
@@ -377,6 +378,7 @@ export default function AppointmentsPage() {
       {/* Formulário */}
       <Modal open={formOpen} onClose={() => setFormOpen(false)} title={editing ? "Editar consulta" : "Nova consulta"} wide>
         <form onSubmit={save} className="space-y-5">
+          {editing && <NfseBox orderId={editing.id} name={editing.patientName} description={editing.serviceName} value={editing.price - (editing.discount || 0)} />}
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2">
               <label htmlFor="ap-patient-search">Paciente *</label>

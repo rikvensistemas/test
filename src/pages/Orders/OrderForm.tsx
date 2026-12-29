@@ -22,6 +22,9 @@ import {
 import { effectiveItemComponents } from "../../utils/components";
 import { MeasureHelp } from "../../components/MeasureHelp";
 import { measureSpecFor, missingMeasures, cleanMeasures, MeasureSpec } from "../../utils/measures";
+import { OrderSaleBox } from "../Central/OrderSaleBox";
+import { TestEmission } from "../Central/TestEmission";
+import { getCurrentTenantId } from "../../firebase/tenant";
 import { useAuth } from "../../hooks/useAuth";
 import { ScanSearchField, beep } from "../../components/BarcodeScanner";
 import { useBarcodeWedge } from "../../hooks/useBarcodeWedge";
@@ -39,7 +42,7 @@ export function OrderForm({
   onCancel: () => void;
 }) {
   const isEdit = Boolean(existingOrder);
-  const { user, niche } = useAuth();
+  const { user, niche, isAdmin } = useAuth();
   // Medidas e prova só existem nos nichos que usam esses recursos (ex.: trajes).
   const specFor: typeof measureSpecFor = (product, item) => (niche.features.measures ? measureSpecFor(product, item) : null);
   const [clients, setClients] = useState<Client[]>([]);
@@ -1277,6 +1280,21 @@ export function OrderForm({
             Isso só marca a intenção, para você acompanhar em "Notas Fiscais" no menu — a emissão em si continua sendo feita
             no seu emissor fiscal de costume.
           </p>
+          {isAdmin && willIssueInvoice && existingOrder?.type === "venda" && client && <OrderSaleBox order={existingOrder} client={client} />}
+          {/* só em pedido de aluguel já salvo, para o administrador */}
+          {isAdmin && willIssueInvoice && existingOrder?.type === "locacao" && client && (
+            <details className="mt-3">
+              <summary className="cursor-pointer text-sm underline">Emitir a nota por aqui (em fase de teste)</summary>
+              <p className="my-2 text-xs text-mist-500">Confira os dados. Se mudou o pedido, salve antes de emitir.</p>
+              <TestEmission
+                panel={getCurrentTenantId()!}
+                rents
+                services={false}
+                orderId={existingOrder.id}
+                initial={{ name: client.fullName, doc: client.cpf, description: `Aluguel, pedido ${existingOrder.orderNumber}`, value: orderNetTotal(existingOrder).toFixed(2) }}
+              />
+            </details>
+          )}
         </div>
       </Section>
 

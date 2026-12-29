@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { NfseBox } from "../Central/NfseBox";
 import { Pill } from "../../components/ui";
 import { Booking, BOOKING_PAYMENT_STATUS_LABELS, BOOKING_STATUS_LABELS } from "../../types";
 import { whatsappLink } from "../../utils/booking";
@@ -129,6 +130,7 @@ export function BookingCard({ booking: b, color, busy, canEdit, canDelete, onAct
           )}
         </div>
       )}
+      {b.status !== "cancelado" && <NfseBox orderId={b.id} name={b.clientName} description={b.serviceName} value={b.price} />}
     </li>
   );
 }

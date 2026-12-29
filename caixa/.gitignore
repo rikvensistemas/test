@@ -1,0 +1,6 @@
+config.json
+*.pfx
+*.p12
+pendentes/
+enviadas/
+numero-*.txt

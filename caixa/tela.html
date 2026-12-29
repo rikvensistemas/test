@@ -1,0 +1,54 @@
+<!doctype html><meta charset="utf-8"><title>Caixa sem internet</title>
+<style>body{font:16px sans-serif;max-width:28rem;margin:2rem auto;padding:0 1rem}input,select,button{width:100%;padding:.5rem;margin:.25rem 0;box-sizing:border-box}</style>
+<h1>Caixa sem internet</h1>
+<div id="f"></div>
+<select id="payment"><option value="01">Dinheiro</option><option value="17">Pix</option><option value="03">Crédito</option><option value="04">Débito</option></select>
+<button id="add">Adicionar produto</button><ul id="list"></ul>
+<button id="go">Emitir em contingência</button><button id="tx">Transmitir pendentes (com internet)</button><pre id="msg" style="white-space:pre-wrap"></pre>
+<button id="sync">Sincronizar com o sistema</button>
+<h2>Notas transmitidas</h2><div id="notes"></div>
+<script>
+const F = { name: "Produto", ncm: "NCM", cfop: "CFOP", csosn: "CSOSN: MEI e Simples (102 ou 500)", icmsCst: "CST do ICMS: Presumido e Real (00 ou 60)", pIcms: "ICMS %", pPis: "PIS %", pCofins: "Cofins %", ibsCst: "CST do IBS/CBS", ibsClass: "Classificação IBS/CBS", pRed: "Redução % (CST 200)", pIbsUf: "IBS estadual %", pIbsMun: "IBS municipal %", pCbs: "CBS %", quantity: "Quantidade", price: "Preço unitário" };
+const $ = (id) => document.getElementById(id), items = [];
+for (const [k, label] of Object.entries(F)) $("f").insertAdjacentHTML("beforeend", `<input id="${k}" placeholder="${label}">`);
+const post = async (url, data) => (await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) })).json();
+$("add").onclick = () => {
+  const item = Object.fromEntries(Object.keys(F).map((k) => [k, k === "name" ? $(k).value : $(k).value.replace(",", ".")]));
+  items.push(item);
+  const li = document.createElement("li"); li.textContent = `${item.quantity} x ${item.name} = ${item.price} cada`; $("list").append(li);
+  for (const k of Object.keys(F)) $(k).value = "";
+};
+$("go").onclick = async () => {
+  const win = window.open("", "_blank");
+  $("go").disabled = true;
+  const r = await post("/emitir", { items, payment: $("payment").value, reason: "Loja sem conexao com a internet" });
+  $("go").disabled = false;
+  if (r.error) { win?.close(); $("msg").textContent = r.error; return; }
+  items.length = 0; $("list").textContent = ""; $("msg").textContent = "Nota guardada. Imprima as duas vias e transmita quando a internet voltar.";
+  if (win) { win.document.write(r.cupom); win.document.close(); setTimeout(() => win.print(), 500); }
+};
+async function load() {
+  const notes = await (await fetch("/notas")).json();
+  $("notes").textContent = notes.length ? "" : "Nenhuma ainda.";
+  for (const n of notes) {
+    const p = document.createElement("p");
+    p.textContent = `Nº ${n.number}, ${n.official ? "oficial" : "teste"}${n.cancelled ? ", cancelada" : ""}`;
+    if (!n.cancelled) {
+      const b = document.createElement("button");
+      b.textContent = `Cancelar a nota ${n.number}`;
+      b.onclick = async () => {
+        const reason = prompt("Motivo do cancelamento (mínimo 15 letras):");
+        if (!reason) return;
+        const r = await post("/cancelar", { key: n.key, reason });
+        $("msg").textContent = r.message || r.error;
+        load();
+      };
+      p.append(b);
+    }
+    $("notes").append(p);
+  }
+}
+$("tx").onclick = async () => { const r = await post("/transmitir", {}); $("msg").textContent = r.message || r.error; load(); };
+load();
+$("sync").onclick = async () => { const r = await post("/sincronizar", {}); $("msg").textContent = r.message || r.error; };
+</script>

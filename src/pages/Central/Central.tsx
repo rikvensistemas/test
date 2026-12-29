@@ -16,9 +16,11 @@ import { ActivityTab, FinanceTab, SettingsTab } from "./OtherTabs";
 import { OffersTab } from "./OffersTab";
 import { PlansTab } from "./PlansTab";
 import { PanelsTab } from "./PanelsTab";
+import { FiscalTab } from "./FiscalTab";
+import { RulesTab } from "./RulesTab";
 import { situationOf } from "./helpers";
 
-type Tab = "paineis" | "financeiro" | "atividade" | "ajustes" | "planos" | "ofertas";
+type Tab = "paineis" | "financeiro" | "atividade" | "ajustes" | "planos" | "ofertas" | "fiscal" | "regras";
 
 export default function Central() {
   const { firebaseUser, loading } = useAuth();
@@ -121,6 +123,8 @@ export function Shell() {
     { id: "paineis", label: "Painéis", badge: summary.atencao || undefined },
     { id: "financeiro", label: "Financeiro" },
     { id: "atividade", label: "Atividade" },
+    { id: "fiscal", label: "Controles fiscais e de tributos" },
+    { id: "regras", label: "Regras fiscais" },
     { id: "ajustes", label: "Ajustes" },
   ];
 
@@ -154,6 +158,8 @@ export function Shell() {
       {error && <div className="rounded-lg bg-danger/10 px-4 py-3 text-sm text-danger" role="alert">{error}</div>}
 
       {tab === "paineis" && <PanelsTab rows={rows} loading={loadingRows} onManage={setManagingId} reload={load} onCreate={() => setShowCreate(true)} />}
+      {tab === "fiscal" && <FiscalTab rows={rows} />}
+      {tab === "regras" && <RulesTab />}
       {tab === "planos" && <PlansTab />}
       {tab === "ofertas" && <OffersTab />}
       {tab === "financeiro" && <FinanceTab rows={rows} onManage={setManagingId} />}

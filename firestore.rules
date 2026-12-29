@@ -167,6 +167,15 @@ service cloud.firestore {
         allow read, write: if isPlatformAdmin();
       }
 
+      // Cadastro fiscal: só o administrador do painel (e o dono da plataforma).
+      // Notas: só o servidor grava.
+      match /fiscalNotes/{noteId} {
+        allow read: if (tid == 'rikven' && isAdmin()) || tAdmin(tid);
+      }
+      match /fiscal/{docId} {
+        allow read, write: if (tid == 'rikven' && isAdmin()) || tAdmin(tid);
+      }
+
       match /users/{uid} {
         allow read: if tMember(tid);
         allow create: if (bootstrapping(tid) && request.auth.uid == uid && request.resource.data.role == 'admin')
@@ -370,6 +379,12 @@ service cloud.firestore {
 
     // Quem é dono da plataforma: cada um só consegue ler o PRÓPRIO registro.
     // Ninguém grava aqui pelo app — o documento é criado no Console do Firebase.
+    // Regras fiscais editáveis: todos os usuários leem, só o dono da plataforma grava.
+    match /fiscalRules/{id} {
+      allow read: if request.auth != null;
+      allow write: if isPlatformAdmin();
+    }
+
     match /platformAdmins/{uid} {
       allow get: if isSignedIn() && request.auth.uid == uid;
     }

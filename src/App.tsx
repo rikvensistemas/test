@@ -1,5 +1,6 @@
 import Renovar from "./pages/Renovar";
 import MeuPlano from "./pages/MeuPlano";
+import Fiscal from "./pages/Fiscal";
 import SiteEditor from "./pages/Site/SiteEditor";
 import PublicSite from "./pages/Site/PublicSite";
 import InstalarPdv from "./pages/InstalarPdv";
@@ -214,6 +215,7 @@ export default function App() {
             <Route path="logs" element={<LogsPage />} />
             <Route path="instalar-pdv" element={<ProtectedRoute requiredModule="sales"><InstalarPdv /></ProtectedRoute>} />
             <Route path="meu-site" element={<ProtectedRoute adminOnly><SiteEditor /></ProtectedRoute>} />
+            <Route path="fiscal" element={<ProtectedRoute adminOnly><Fiscal /></ProtectedRoute>} />
             <Route path="meu-plano" element={<ProtectedRoute adminOnly><MeuPlano /></ProtectedRoute>} />
             <Route path="banco-de-dados" element={<ProtectedRoute adminOnly><DatabasePage /></ProtectedRoute>} />
 

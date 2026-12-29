@@ -1,0 +1,13 @@
+CAIXA SEM INTERNET (NFC-e: MEI, Simples, Presumido e Real)
+
+Instalar (com internet, uma vez): instale o Node.js 22; na pasta do projeto rode "npm install"; na pasta functions rode "npm install".
+Configurar: copie config.exemplo.json para config.json, preencha os dados e ponha o certificado nesta pasta.
+Usar: "node caixa/caixa.mjs" e abra http://127.0.0.1:8787 no navegador.
+
+IMPORTANTE
+- A série (500) tem de ser só deste computador. Cada computador usa uma série diferente.
+- Transmita assim que a internet voltar (o prazo legal é curto; confirme com o contador).
+- Para as notas aparecerem no sistema: na tela Nota fiscal gere o código do caixa e preencha "sincronizar" no config.json
+  (url da função sincronizarCaixa, código do painel e o código gerado). Guarde também cópia de segurança da pasta "enviadas".
+- Não apague os arquivos numero-*.txt.
+- Quem tem acesso a este computador tem acesso ao certificado: use senha no Windows.

@@ -1,0 +1,7 @@
+{
+  "oficial": false,
+  "certificado": "certificado.pfx",
+  "sincronizar": { "url": "", "painel": "", "token": "" },
+  "responsavel": { "cnpj": "", "contact": "", "email": "", "phone": "", "csrtId": "", "csrt": "" },
+  "empresa": { "uf": "BA", "regime": "simples", "cnpj": "", "legalName": "", "stateRegistration": "", "street": "", "streetNumber": "", "district": "", "city": "", "ibge": "", "cep": "", "phone": "", "nfceSeries": "500" }
+}

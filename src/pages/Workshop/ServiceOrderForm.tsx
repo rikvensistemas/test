@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { NfseBox } from "../Central/NfseBox";
 import { useNavigate } from "react-router-dom";
 import { Modal } from "../../components/Modal";
 import { Field, Notice, Pill } from "../../components/ui";
@@ -232,6 +233,8 @@ export function ServiceOrderForm({ order, initial, clients, vehicles, staff, ser
   return (
     <Modal open onClose={onClose} title={order ? `${order.number} · ${vehicle ? formatPlate(vehicle.plate) : ""}` : "Nova ordem de serviço"} wide>
       <form onSubmit={save} className="space-y-6">
+        {order && <NfseBox orderId={order.id} name={order.clientName} description={`Mão de obra, ${order.number}`} />}
+        {order && <p className="text-xs text-mist-500">Na nota de serviço, informe só a mão de obra. Peças precisam de NF-e ou NFC-e, ainda não disponíveis.</p>}
         {order && (
           <div className="flex flex-wrap items-center gap-2">
             <Pill tone={SERVICE_ORDER_TONE[order.status]}>{SERVICE_ORDER_STATUS_LABELS[order.status]}</Pill>

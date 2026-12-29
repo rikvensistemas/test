@@ -1,11 +1,10 @@
+import "./options.js";
 import { initializeApp } from "firebase-admin/app";
 import { getFirestore, Timestamp, FieldValue } from "firebase-admin/firestore";
 import { onCall, onRequest, HttpsError } from "firebase-functions/v2/https";
-import { setGlobalOptions } from "firebase-functions/v2";
 import { defineSecret } from "firebase-functions/params";
 
 initializeApp();
-setGlobalOptions({ region: "southamerica-east1", maxInstances: 5 });
 const db = getFirestore();
 const TOKEN = defineSecret("MP_TOKEN");
 const SITE = "https://rikven.com.br/";
@@ -242,3 +241,8 @@ export const webhookLoja = onRequest(async (req, res) => {
   if (!/^[a-z0-9-]{3,30}$/.test(id) || !/^ORD[A-Z0-9]+$/i.test(orderId)) return void res.sendStatus(200);
   res.sendStatus((await confirmarLoja(id, orderId)) || 200);
 });
+export { cartaCorrecao, inutilizarNumeros } from "./events.js";
+export { gerarCodigoCaixa, sincronizarCaixa } from "./caixaSync.js";
+export { salvarCertificado, apagarFiscal } from "./fiscal.js";
+export { emitirNota, cancelarNota, consultarPrefeitura } from "./nfse.js";
+export { emitirNfceTeste, cancelarNfce, resolverNota } from "./nfce.js";
